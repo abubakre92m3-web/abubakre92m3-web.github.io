@@ -2857,6 +2857,35 @@ html[data-view="spot"] .vw-prog b { color: var(--team-a); }
 .ot-standby.me { box-shadow: inset 0 0 0 1px rgba(240, 200, 110, .55); background: linear-gradient(180deg, rgba(246, 205, 110, .10), transparent 70%), var(--panel, transparent); }
 .ot-sb-me { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 .ot-sb-me b { color: #f6d98a; }
+
+/* release 2: rolling round robin, a seat open, watching a match */
+.ot-queue .ot-q { display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .25); margin-bottom: 6px; }
+.ot-queue .ot-q small { grid-column: 2; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ot-queue .ot-q.me { box-shadow: inset 0 0 0 1px rgba(240, 200, 110, .55); background: linear-gradient(90deg, rgba(246, 205, 110, .12), rgba(0, 0, 0, .2)); }
+.ot-now .ot-np { padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 107, 107, .28); margin-bottom: 8px; }
+.ot-np-t { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; font-size: 14px; }
+.ot-np-t span:last-child { text-align: right; }
+.ot-np-t b { color: #ff8a8a; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ot-np-f { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.ot-np-f small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ot-watch { padding: 5px 12px; min-height: 0; }
+.ot-tie .ot-watch { align-self: flex-start; margin-top: 6px; font-size: 12px; order: 9; }
+.ot-seat-why { margin: 0 0 10px; font-size: 15px; }
+.ot-seat-m { display: grid; gap: 4px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 107, 107, .35); text-align: left; }
+.ot-seat-m div { display: flex; justify-content: space-between; font-size: 15px; }
+.ot-seat-m b { color: #f6d98a; font-variant-numeric: tabular-nums; }
+.ot-seat-m small { color: #ff8a8a; font-size: 12px; }
+.ot-seat-first { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+.ot-watchbar { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px;
+  background: rgba(18, 10, 6, .88); border: 1px solid rgba(255, 107, 107, .45); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.ot-wb-l { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ot-wb-l b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ot-wb-l b em { font-style: normal; color: #f6d98a; margin: 0 4px; }
+.ot-wb-l small { color: var(--muted); font-size: 11.5px; }
+.ot-wb-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff5b5b; margin-right: 6px; vertical-align: 1px; animation: otPulse 1.4s ease-in-out infinite; }
+@keyframes otPulse { 50% { opacity: .35; } }
+body.ot-watching #hand, body.ot-watching #dock, body.ot-watching .call-bar, body.ot-watching .call-fab, body.ot-watching .rx-btn, body.ot-watching .claim-btn, body.ot-watching .tray, body.ot-watching .vw-call, body.ot-watching .vw-sheet { display: none !important; }
+.ot-wb-me { position: absolute; left: 14px; bottom: 128px; z-index: 29; padding: 3px 12px; border-radius: 10px; font-weight: 800; font-size: 14px; color: #fff3d6; background: linear-gradient(180deg, #3a2414, #24150b); border: 1px solid rgba(217, 170, 79, .6); }
 /* =====================================================================
    LOOKS — the app outside the tables (#game, #live and #livetable keep their felt).
    One layout, three palettes (Settings → Views → Look):
@@ -3759,7 +3788,7 @@ html.still .nb-ping.d2 { opacity: .25; transform: scale(1.05); }
 <!-- VAR review -->
 <div class="var" id="var" hidden></div>
 <script>
-const PAGE_VERSION = 202612051812;
+const PAGE_VERSION = 202612081548;
 'use strict';
 /* =====================================================================
    CORE: constants, helpers, settings, storage, sound
@@ -12959,8 +12988,11 @@ REACT.init();
    rooms/{code}/ev/{s}/{k}  events for seat s, in key order (host writes)
    rooms/{code}/ans/{s}/{id} answers from seat s (that player writes)
    rooms/{code}/inbox/{k}   button presses between turns: Thunee, Jodi, Give Win
+   rooms/{code}/ev/w/{k}    a tournament table's events for people watching: every hand hidden (host writes)
+   rooms/{code}/watch/{uid} { at, nonce, name }  a phone watching the table (release 2)
    tours/{code}             a shared tournament (anyone with the code)
    open/{code}              an open game anyone online may join: { host, name, seats, rules, at, startAt, status, free }
+                            or a seat open at a tournament table: { host, name, status: 'seat', free: 0, seatOpen: {…} }
    ===================================================================== */
 const NET = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';   // ES modules: app, auth and database share one app
@@ -13224,6 +13256,10 @@ const NET = (() => {
       N.host = meta.host === uid;
       if (N.host) opts = { diff: meta.diff, rules: meta.rules, cut: !!meta.cut, selfCount: !!meta.selfCount, reactions: meta.reactions !== false, dealerSets: !!meta.dealerSets && !meta.open, arrangeSecs: meta.arrangeSecs || 45, seats: meta.seats === 6 ? 6 : 4 };
       if (N.host && (!was || was.status !== meta.status || was.rules !== meta.rules || was.seats !== meta.seats)) syncOpen();
+      if (N.watch) {
+        if (meta.status === 'closed') { const done = meta.tour && meta.tour.done; OTOUR.backFromMatch(); UI.toast(done ? 'That match is over' : 'That match moved to another phone. Pick it again from the tournament'); }
+        return;
+      }
       if (meta.status === 'closed' && !N.host) {
         // a tournament table closing: back to the tournament page (the next match, or the same match moved to another phone, opens from there)
         if (meta.tour && (!meta.tour.auto || OTOUR.isActive())) { const done = meta.tour.done; OTOUR.backFromMatch(); UI.toast(done ? 'Back to the tournament' : meta.tour.auto ? 'The host left — your match moves to another phone' : 'The host left — start the match again from the tournament'); }
@@ -13248,11 +13284,13 @@ const NET = (() => {
       first = false;
       if (!N.on) renderRoom();
     });
+    if (!N.watch) listen(room.child('watch'), 'value', snap => { if (N.host) onWatchers(snap.val() || {}); });
     listen(room.child('seats'), 'value', snap => {
       const v = snap.val() || {};
       // a seat with no player in it is a stray "online" flag from someone who moved: empty, and the host clears it
       for (const k of Object.keys(v)) if (!v[k] || !v[k].uid) { delete v[k]; if (N.host) room.child(`seats/${k}`).remove().catch(() => {}); }
       seatRaw = v;
+      if (N.host && offered != null && v[offered] && meta && meta.tour && v[offered].uid !== meta.tour.seatUids[offered]) closeOffer(true);
       const prev = seats;
       seats = roomSeats().map(s => v[s] || null);
       const me = seats.findIndex(x => x && x.uid === uid);
@@ -13310,6 +13348,8 @@ const NET = (() => {
   }
   function leave() {
     if (!room) return;
+    if (N.watch) { detach(); room = null; N.watch = false; N.on = N.host = N.client = false; N.code = null; queue = []; busy = false; PACE = null; syncNonce = null; return; }
+    if (N.host) closeOffer();
     let away0 = null;
     try {
       if (N.host && meta && meta.open) db.ref(`open/${N.code}`).remove();
@@ -13416,6 +13456,15 @@ const NET = (() => {
       return;
     }
     if (!N.host || !T || !T.seatUids) return;
+    // someone who took the open seat during the last game plays from this one, under their own name
+    if (offered != null && seats[offered] && seats[offered].uid !== T.seatUids[offered]) {
+      const s = offered, x = seats[s], out = T.seatUids[s];
+      closeOffer();
+      T.seatUids[s] = x.uid; G.players[s] = { name: x.name, human: true, rk: x.rk || null }; away[s] = false;
+      room.child(`meta/tour/seatUids/${s}`).set(x.uid).catch(() => {});
+      if (T.auto) db.ref(`tours/${T.code}/live/${T.fid}/subs/${s}`).set({ uid: x.uid, name: x.name, out, at: TS }).catch(() => {});
+      UI.toast(`${x.name} takes the open seat`); UI.renderAll();
+    }
     T.seatUids.forEach((u, s) => {
       if (!u || s === N.seat) return;
       const x = seats[s];
@@ -13424,12 +13473,77 @@ const NET = (() => {
     // a player is at the table: this phone, or seated and not gone (a dropped signal counts as gone once the computer covers)
     const live = s => s === N.seat || !!(seats[s] && seats[s].uid === T.seatUids[s] && seats[s].online !== false && !away[s]);
     const empty = [0, 1].filter(t => !teamSeats(t).some(live));
+    if (!empty.length) { offerSeat(T, live); return; }
     if (empty.length !== 1) return;   // (both empty can't happen: this phone is at the table)
     const t = empty[0], w = 1 - t;
     walkover = w;
     UI.toast(`${teamName(t)} have nobody at the table — ${teamName(w)} win by walkover`);
     G.over = true;
     await endMatch(w);
+  }
+  /* a seat open (release 2; owner approved 6 Dec 2026): a team plays on with the computer for a partner who never came
+     or has been gone 2 minutes. Anyone in the app who isn't in the tournament is offered the seat (open/{room}); the first
+     to take it plays from the next game, under their own name, for the rest of the night. Not in the last 4 minutes. */
+  let offered = null;
+  const awaySince = {};
+  function offerSeat(T, live) {
+    if (offered != null || !T.auto || T.done) return;
+    if (T.endAt && T.endAt - serverNow() < 4 * 60000) return;
+    const s = [0, 1, 2, 3].find(x => {
+      if (live(x) || !teamSeats(team(x)).some(live)) return false;
+      if (!seats[x]) return true;   // never came
+      return seats[x].uid === T.seatUids[x] && away[x] && serverNow() - (awaySince[x] || serverNow()) >= 120000;
+    });
+    if (s == null) return;
+    const partner = teamSeats(team(s)).find(x => x !== s);
+    offered = s;
+    // a player gone 2 minutes gives up the seat record: if they come back before anyone takes it, it's theirs again
+    if (seats[s]) room.child(`seats/${s}`).remove().catch(() => {});
+    const ref = db.ref(`open/${N.code}`);
+    ref.set({ host: uid, name: String(T.name || 'Tournament').replace(/ ·.*/, '').slice(0, 14), seats: 4, rules: opts.rules, at: TS, status: 'seat', free: 0,
+      seatOpen: { s, code: T.code, fid: T.fid, partner: G.players[partner].name, out: (T.names || [])[s] || 'a player', a: T.a, b: T.b, stage: T.stage === 'group' ? 'Round robin' : { qf: 'Quarter-final', sf: 'Semi-final', final: 'Final' }[T.stage] || 'Live', endAt: T.endAt || null, balls: G.balls.slice() } }).catch(() => { offered = null; });
+    ref.onDisconnect().remove();
+  }
+  // keep: the seat was taken; the offer comes down, and the seat stays marked until the stand-in sits at the next game
+  function closeOffer(keep) {
+    if (offered == null) return;
+    if (!keep) offered = null;
+    if (N.code) db.ref(`open/${N.code}`).remove().catch(() => {});
+  }
+  // anyone (not in the tournament) taking an open seat: the seat is theirs if nobody got there first
+  async function takeSeat(code, s) {
+    await connect();
+    const r = await timed(db.ref(`rooms/${code}/seats/${s}`).transaction(cur => (cur ? undefined : { uid, name: myName(), online: true, rk: RANKED.card() })));
+    return r.committed;
+  }
+  /* ---------------- watching a tournament table (release 2) ----------------
+     The host sends the table to rooms/{code}/ev/w with every hand hidden. A phone watching writes rooms/{code}/watch/{uid}
+     with a nonce; the host answers with the whole table and a sync carrying that nonce, then every event after it. */
+  let watchN = 0, lastWatch = {};
+  const synced = new Set();
+  function onWatchers(w) {
+    lastWatch = w;
+    const T = meta && meta.tour, n = Object.keys(w).length;
+    if (n !== watchN && T && T.auto) db.ref(`tours/${T.code}/live/${T.fid}/watching`).set(n || null).catch(() => {});
+    watchN = n;
+    if (!N.on || !cfgCache) return;
+    for (const x of Object.values(w)) if (x && x.nonce && !synced.has(x.nonce)) { synced.add(x.nonce); resync('w', x.nonce); }
+  }
+  async function watchRoom(code) {
+    await connect();
+    const m = (await timed(db.ref(`rooms/${code}/meta`).get())).val();
+    if (!m || m.status === 'closed' || !m.tour) throw new Error('noroom');
+    detach();
+    N.code = code; N.watch = true; N.seat = 0; N.host = false; room = db.ref(`rooms/${code}`);
+    meta = null; seats = [null, null, null, null]; seatRaw = {}; queue = [];
+    syncNonce = Math.random().toString(36).slice(2);
+    listen(room.child('meta'), 'value', snap => { meta = snap.val(); if (meta && meta.status === 'closed') { if (N.watch) { const done = meta.tour && meta.tour.done; OTOUR.backFromMatch(); UI.toast(done ? 'That match is over' : 'That match moved to another phone. Pick it again from the tournament'); } } });
+    const evs = room.child('ev/w').orderByKey().limitToLast(1);
+    listen(evs, 'child_added', snap => { queue.push(snap.val()); pump(); });
+    const me = room.child(`watch/${uid}`);
+    await me.set({ at: TS, nonce: syncNonce, name: myName() });
+    me.onDisconnect().remove();
+    offs.push(() => { me.onDisconnect().cancel().catch(() => {}); me.remove().catch(() => {}); });
   }
   async function afterGame() {
     if (N.host && meta && meta.tour) saveTourScore();
@@ -13447,9 +13561,10 @@ const NET = (() => {
     if (!N.on || !N.host) return;
     cfgCache = cfg; lastSnap = {};
     emit({ k: 'start', cfg: JSON.stringify(cfg) });
+    if (watchN) { synced.clear(); onWatchers(lastWatch); }   // people already watching: the new match from its start
   }
   // every other phone at the table, including a tournament player who arrived mid-game and plays from the next one
-  const remoteSeats = () => ALL_SEATS().filter(s => s !== N.seat && seats[s]);
+  const remoteSeats = () => ALL_SEATS().filter(s => s !== N.seat && seats[s]).concat(watchN ? ['w'] : []);
   function isRemote(s) { return N.on && N.host && s !== N.seat && !!G.players[s]?.human; }
 
   /* ---------------- host: what each seat may see ---------------- */
@@ -13571,6 +13686,7 @@ const NET = (() => {
     settle(s, autoFor(s, w));
   }
   function goneAway(s, name) {
+    awaySince[s] = serverNow();
     UI.toast(`${name} lost connection — waiting a moment for them…`);
     awayT[s] = setTimeout(() => {
       awayT[s] = null;
@@ -13707,6 +13823,7 @@ const NET = (() => {
       $$('.cine').forEach(e => e.remove());
       UI.enterGame();
       if (H) UI.renderAll();
+      if (N.watch && meta && meta.tour) OTOUR.watching(meta.tour);
       return;
     }
     if (ev.k === 'ui') {
@@ -14108,7 +14225,7 @@ Or open Thunee Royale → Online → Join and enter room code ${N.code}.`;
   function openGames() {
     const now = serverNow();
     return Object.entries(openList).map(([code, g]) => ({ ...g, code }))
-      .filter(g => g.host && g.host !== uid && typeof g.at === 'number' && now - g.at < 3 * 3600e3 && (g.status === 'waiting' ? g.startAt > now - 5000 || g.free > 0 : g.free > 0));
+      .filter(g => g.status !== 'seat' && g.host && g.host !== uid && typeof g.at === 'number' && now - g.at < 3 * 3600e3 && (g.status === 'waiting' ? g.startAt > now - 5000 || g.free > 0 : g.free > 0));
   }
   const openKind = g => `${g.seats === 6 ? '6-man' : '4-man'} · ${g.rules === 'table' ? 'Table rules' : 'Guided'}`;
   const openWhen = g => {
@@ -14118,12 +14235,28 @@ Or open Thunee Royale → Online → Join and enter room code ${N.code}.`;
   const inAGame = () => N.on || !!room || !$('#game').hidden;
   function noticeOpen() {
     if (SETTINGS.openNotices === false || inAGame()) return;
+    seatOffers();
     for (const g of openGames()) {
       const key = g.code;   // one notice per game: a game you were told about while it waited isn't announced again when it starts
       if (shownOpen.has(key)) continue;
       shownOpen.add(key);
       showOpenCard(g);
     }
+  }
+  // a seat open at a tournament table: one offer per seat, gone when someone takes it
+  let seatCard = null;
+  function seatOffers() {
+    const now = serverNow();
+    const live = Object.entries(openList).map(([code, g]) => ({ ...g, code })).filter(g => g.status === 'seat' && g.seatOpen && g.host !== uid && typeof g.at === 'number' && now - g.at < 3 * 3600e3 && (!g.seatOpen.endAt || g.seatOpen.endAt - now > 3 * 60000));
+    if (seatCard && !live.some(g => g.code + g.seatOpen.s === seatCard.key)) { seatCard.el.remove(); seatCard = null; UI.toast('Someone else took the seat'); }
+    if (seatCard) return;
+    const g = live.find(x => !shownOpen.has('seat:' + x.code + x.seatOpen.s));
+    if (!g) return;
+    shownOpen.add('seat:' + g.code + g.seatOpen.s);
+    SFX.chime();
+    seatCard = { key: g.code + g.seatOpen.s, el: null };
+    seatCard.el = OTOUR.offerSeat(g, () => { seatCard = null; OTOUR.standIn(g); });
+    seatCard.el.querySelector('[data-c=no]').addEventListener('click', () => (seatCard = null));
   }
   function showOpenCard(g) {
     const c = el('div', 'fr-card open-card');
@@ -14228,7 +14361,7 @@ Or open Thunee Royale → Online → Join and enter room code ${N.code}.`;
   N.report = report;
   // tests only (tests/online.test.js): plug in an in-memory database and reach the room steps directly
   N.__test = { use(d, u) { db = d; uid = u; authUser = { uid: u, isAnonymous: true, providerData: [] }; }, createRoom, joinRoom, sitAt, hostStart, leave, get seats() { return seats; } };
-  return Object.assign(N, { useDb, restoreDb, isNearby, createRoom, quickMatch, peek, previewSeats, hostAsk, interrupt, setSeatRank, postPrint, watchAgree, myWeek, claimRank, myRank, topRanks, myUid: () => uid, session, roomInfo, isRemote, ask, send, announce, openLobby, leave, watchOpen, startOpenGame, matchCfg, configured, shareTour, pushTour, fetchTour, watchTour, myId, tourJoin, watchTourPart, tourLive, syncClock, serverNow, loadScript, QR_LIB, gameCreate, gameFetch, gameUpdate, gameWatch, gameUnwatch, hostTourRoom, onMatchEnd, freeTourCode, dropTour, unwatchTour, myName, joinRoom, openTourRoom, beforeGame, afterGame, watchRoomMeta, tourRoom, sharedTour });
+  return Object.assign(N, { useDb, restoreDb, isNearby, createRoom, quickMatch, peek, previewSeats, hostAsk, interrupt, setSeatRank, postPrint, watchAgree, myWeek, claimRank, myRank, topRanks, myUid: () => uid, session, roomInfo, isRemote, ask, send, announce, openLobby, leave, watchOpen, startOpenGame, matchCfg, configured, shareTour, pushTour, fetchTour, watchTour, myId, tourJoin, watchTourPart, tourLive, syncClock, serverNow, loadScript, QR_LIB, gameCreate, gameFetch, gameUpdate, gameWatch, gameUnwatch, hostTourRoom, onMatchEnd, freeTourCode, dropTour, unwatchTour, myName, joinRoom, openTourRoom, beforeGame, afterGame, watchRoomMeta, tourRoom, sharedTour, watchRoom, takeSeat });
 })();
 /* =====================================================================
    REPORT — tells the developer when the game breaks or stops moving.
@@ -16565,12 +16698,14 @@ const TOUR = (() => {
    tours/{code}/here/{uid}  { on, at }     phones on the tournament page right now
    tours/{code}/dir         { uid, at }    the director's lease: the organiser's phone while it's
                                            here, otherwise any registered phone takes over
+   tours/{code}/live/{fid}  a match being played: room, host, score, absent seats, watching (count), subs (stand-ins
+                            from the seat-open offer, written by the table's host, applied to the teams by the director)
    tours/{code}/wait/{uid}  { name, at }   standby: the odd player out at the draw, and Royale Night
                                            players who missed check-in. When a drawn player isn't here as
                                            their match opens, the first standby player here takes their place.
    ===================================================================== */
 const OTOUR = (() => {
-  const CUTOFF = 5 * 60000, GAP = 3, LEASE = 45000, BEAT = 15000, DROP = 90000;
+  const CUTOFF = 5 * 60000, GAP = 3, LEASE = 45000, BEAT = 15000, DROP = 90000, ROLL_GAP = 60000;
   const RR_MINS = [10, 15, 20, 30], SETS = [1, 3, 5], KO_MINS = [0, 10, 15, 20, 30];
   const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
   const STAGE_NAME = { qf: 'Quarter-finals', sf: 'Semi-finals', final: 'Final' };
@@ -16655,8 +16790,10 @@ const OTOUR = (() => {
     if (!own && !REG[me]) return;
     const t = now();
     try {
-      const r = await ref('dir').transaction(cur => (!cur || cur.uid === me || own || t - (cur.at || 0) > LEASE ? { uid: me, at: t } : undefined));
-      if (r.committed) DIR = { uid: me, at: t };
+      // a rolling round robin needs a director that pairs teams as matches end: older app versions can't, so a lease
+      // held by one of them (no v) is taken over
+      const r = await ref('dir').transaction(cur => (!cur || cur.uid === me || own || t - (cur.at || 0) > LEASE || (T.rollV && cur.v !== 2) ? { uid: me, at: t, v: 2 } : undefined));
+      if (r.committed) DIR = { uid: me, at: t, v: 2 };
     } catch (e) { /* offline */ }
   }
   const isDir = () => !!(S && DIR && DIR.uid === S.uid && now() - DIR.at < LEASE);
@@ -16690,6 +16827,7 @@ const OTOUR = (() => {
             const L = LIVE[f.id];
             if (f.done || !L || !L.end) continue;
             f.done = true; f.forfeit = !!L.forfeit; f.doneAt = now();
+            if (t.rollV && f.stage === 'group') [f.a, f.b].forEach(id => { const x = t.teams.find(y => y.id === id); if (x) x.freeAt = f.doneAt; });
             // a walkover: one team had nobody at the table, the other wins (no balls are counted)
             f.walkover = L.walkover === 'a' || L.walkover === 'b' ? L.walkover : null;
             if (f.walkover) { f.sets = []; f.winner = f[f.walkover]; continue; }
@@ -16703,9 +16841,13 @@ const OTOUR = (() => {
           }
         });
       }
+      // stand-ins who took an open seat at a table join their team for the rest of the night
+      const subs = pendingSubs();
+      if (subs.length) await patch(t => applySubs(t, subs));
       // the round robin is over: the knockouts are drawn; a knockout round is over: the next one, or the champions
       const group = T.fixtures.filter(f => f.stage === 'group');
-      if (T.stage === 'group' && group.length && group.every(f => f.done)) await patch(startKnockouts);
+      if (T.rollV) { if (changes(rollOn)) await patch(rollOn); }
+      else if (T.stage === 'group' && group.length && group.every(f => f.done)) await patch(startKnockouts);
       else if (T.stage === 'ko') {
         const last = ['qf', 'sf', 'final'].filter(s => T.fixtures.some(f => f.stage === s)).pop();
         if (last && T.fixtures.filter(f => f.stage === last).every(f => f.done)) await patch(nextRound);
@@ -16723,7 +16865,7 @@ const OTOUR = (() => {
   // seeded from the table: 8 teams 1v8, 4v5, 2v7, 3v6; 4 teams 1v4, 2v3; otherwise the top two meet in the final
   function startKnockouts(t) {
     if (t.stage !== 'group') return;
-    const st = standings(t).map(r => r.id), at = now() + GAP * 60000;
+    const st = standings(t).map(r => r.id), at = now() + (t.rollV ? ROLL_GAP : GAP * 60000);
     const [stage, pairs] = st.length >= 8 ? ['qf', [[0, 7], [3, 4], [1, 6], [2, 5]]] : st.length >= 4 ? ['sf', [[0, 3], [1, 2]]] : ['final', [[0, 1]]];
     pairs.forEach(([x, y], i) => t.fixtures.push({ id: `${stage}${i + 1}`, stage, round: i, a: st[x], b: st[y], sets: [], done: false, at }));
     t.stage = 'ko';
@@ -16732,10 +16874,100 @@ const OTOUR = (() => {
     const of = s => t.fixtures.filter(f => f.stage === s);
     const fin = of('final')[0];
     if (fin) { if (fin.done) { t.stage = 'done'; t.champion = fin.winner; } return; }
+    if (t.rollV) {
+      // rolling: a tie starts as soon as both ties that feed it are over, without waiting for the rest of the round
+      for (const [from, to] of [['qf', 'sf'], ['sf', 'final']]) {
+        const fs = of(from).sort((a, b) => a.round - b.round);
+        for (let i = 0; i + 1 < fs.length; i += 2) {
+          const id = `${to}${i / 2 + 1}`;
+          if (t.fixtures.some(f => f.id === id) || !fs[i].done || !fs[i + 1].done) continue;
+          t.fixtures.push({ id, stage: to, round: i / 2, a: fs[i].winner, b: fs[i + 1].winner, sets: [], done: false, at: now() + ROLL_GAP });
+        }
+      }
+      return;
+    }
     const from = of('sf').length ? 'sf' : 'qf', to = from === 'qf' ? 'sf' : 'final', fs = of(from);
     if (!fs.length || fs.some(f => !f.done) || of(to).length) return;
     const at = now() + GAP * 60000;
     for (let i = 0; i < fs.length; i += 2) t.fixtures.push({ id: `${to}${i / 2 + 1}`, stage: to, round: i / 2, a: fs[i].winner, b: fs[i + 1].winner, sets: [], done: false, at });
+  }
+  /* the rolling round robin (Royale Night, release 2; owner approved 6 Dec 2026): no fixed rounds. As a match ends both
+     teams are free; the free teams that have waited longest are paired with a team they haven't played, and the table
+     opens a minute later. No rematches: a team with nobody new free waits for the next match to end. Each team plays
+     rrRounds matches; when no match is left to play, the knockouts are drawn. */
+  function pairUp(t) {
+    if (t.stage !== 'group' || !t.rollV) return;
+    const most = Math.min(t.rrRounds || 4, t.teams.length - 1), g = t.fixtures.filter(f => f.stage === 'group');
+    const played = id => g.filter(f => f.a === id || f.b === id).length;
+    const busy = new Set(g.filter(f => !f.done).flatMap(f => [f.a, f.b]));
+    const met = (x, y) => g.some(f => (f.a === x && f.b === y) || (f.a === y && f.b === x));
+    const free = t.teams.filter(x => !busy.has(x.id) && played(x.id) < most)
+      .sort((a, b) => (a.freeAt || t.startAt) - (b.freeAt || t.startAt) || T_ORDER(t, a) - T_ORDER(t, b));
+    let n = g.length;
+    const at = Math.max(now() + ROLL_GAP, t.startAt);
+    // a pairing is only made if every team can still get all its matches against teams it hasn't met
+    const ok = (a, b) => canFinish(t.teams.map(x => x.id), id => most - played(id) - (id === a || id === b ? 1 : 0), (x, y) => met(x, y) || (x === a && y === b) || (x === b && y === a));
+    while (free.length >= 2) {
+      const a = free.shift(), k = free.findIndex(b => !met(a.id, b.id) && ok(a.id, b.id));
+      if (k < 0) continue;
+      const b = free.splice(k, 1)[0];
+      t.fixtures.push({ id: 'g' + (++n), stage: 'group', round: n - 1, a: a.id, b: b.id, sets: [], done: false, at });
+      g.push(t.fixtures[t.fixtures.length - 1]);
+    }
+  }
+  const T_ORDER = (t, x) => t.teams.indexOf(x);
+  // can every team still play need(id) more matches, each against a different team it hasn't met? (a small search;
+  // a bracket has at most 16 teams. Past the step limit it answers yes rather than hold the night up)
+  function canFinish(ids, need, met) {
+    const r = Object.fromEntries(ids.map(id => [id, need(id)])), used = new Set();
+    const key = (x, y) => (x < y ? x + '|' + y : y + '|' + x);
+    let steps = 0;
+    const go = () => {
+      if (++steps > 20000) return true;
+      const open = ids.filter(id => r[id] > 0);
+      if (!open.length) return true;
+      const opts = id => open.filter(o => o !== id && !met(id, o) && !used.has(key(id, o)));
+      let a = null, ao = null;
+      for (const id of open) { const o = opts(id); if (o.length < r[id]) return false; if (!ao || o.length < ao.length) { a = id; ao = o; } }
+      for (const b of ao) {
+        used.add(key(a, b)); r[a]--; r[b]--;
+        if (go()) return true;
+        used.delete(key(a, b)); r[a]++; r[b]++;
+      }
+      return false;
+    };
+    return go();
+  }
+  function rollOn(t) {
+    if (t.stage === 'group') {
+      pairUp(t);
+      const g = t.fixtures.filter(f => f.stage === 'group');
+      if (g.length && g.every(f => f.done)) startKnockouts(t);
+    } else if (t.stage === 'ko') nextRound(t);
+  }
+  // would fn change the tournament? (the director only writes when something is to be done)
+  function changes(fn) { const c = JSON.parse(JSON.stringify(T)), before = JSON.stringify(c); fn(c); return JSON.stringify(c) !== before; }
+  // stand-ins recorded by the tables (tours/{code}/live/{fid}/subs/{seat}) that the teams don't show yet
+  function pendingSubs() {
+    const out = [];
+    for (const [fid, L] of Object.entries(LIVE)) for (const x of Object.values((L && L.subs) || {})) {
+      if (x && x.uid && x.out && !T.teams.some(t => t.uids.includes(x.uid))) out.push({ fid, from: x.out, to: { uid: x.uid, name: String(x.name || 'Player').slice(0, 14) } });
+    }
+    return out;
+  }
+  // a player swapped into a team for the rest of the night (standby or a stand-in); the swap is recorded for the crown
+  function applySubs(t, swaps) {
+    const names = new Set(t.teams.flatMap(x => x.p.map(n => String(n).toLowerCase())));
+    for (const { from, to, fid } of swaps) {
+      const team = t.teams.find(x => x.uids.includes(from));
+      if (!team || t.teams.some(x => x.uids.includes(to.uid))) continue;
+      let n = to.name, k = 1;
+      while (names.has(n.toLowerCase())) n = `${to.name} ${++k}`;
+      names.add(n.toLowerCase());
+      const i = team.uids.indexOf(from);
+      team.uids[i] = to.uid; team.p[i] = n; team.name = `${team.p[0]} & ${team.p[1]}`;
+      (t.subs = t.subs || []).push({ team: team.id, out: from, in: to.uid, name: n, at: now(), ...(fid ? { fid } : {}) });
+    }
   }
   // open a match's room: the players who are here are seated, one of them hosts; nobody here at all is a double forfeit
   // standby players on the page now, first come first served, not already in a team
@@ -16749,19 +16981,7 @@ const OTOUR = (() => {
     const subs = standbyHere();
     if (!out.length || !subs.length) return false;
     const swaps = out.slice(0, subs.length).map((s, i) => ({ from: plan.uids[s], to: subs[i] }));
-    const apply = t => {
-      const names = new Set(t.teams.flatMap(x => x.p.map(n => String(n).toLowerCase())));
-      for (const { from, to } of swaps) {
-        const team = t.teams.find(x => x.uids.includes(from));
-        if (!team || t.teams.some(x => x.uids.includes(to.uid))) continue;
-        let n = to.name, k = 1;
-        while (names.has(n.toLowerCase())) n = `${to.name} ${++k}`;
-        names.add(n.toLowerCase());
-        const i = team.uids.indexOf(from);
-        team.uids[i] = to.uid; team.p[i] = n; team.name = `${team.p[0]} & ${team.p[1]}`;
-        (t.subs = t.subs || []).push({ team: team.id, out: from, in: to.uid, name: n, at: now() });
-      }
-    };
+    const apply = t => applySubs(t, swaps);
     await patch(apply);
     apply(T);   // this phone carries on at once, before the change comes back
     for (const { to } of swaps) { await ref(`wait/${to.uid}`).remove(); UI.toast(`${to.name} comes in from standby`); }
@@ -16829,7 +17049,24 @@ const OTOUR = (() => {
     } catch (e) { joined.delete(L.room); UI.toast("Couldn't open your table — tap Go to my table"); }
     joining = false;
   }
+  // watching a live table (release 2): the room's cards and scores, never a hand
+  async function watch(fid) {
+    const L = LIVE[fid], f = T.fixtures.find(x => x.id === fid);
+    if (demo || !L || !L.room || L.end || !f) return;
+    if (myLive()) { UI.toast('Your own match is on: go to your table'); return; }
+    SFX.unlock();
+    try { if (NET.code) { if (NET.on) RUN++; NET.leave(); } await NET.watchRoom(L.room); }
+    catch (e) { UI.toast("Couldn't open that table. It may have just finished"); }
+  }
+  // the bar over a watched table (net.js calls it when the table appears)
+  function watching(tour) {
+    const f = T && T.fixtures.find(x => x.id === tour.fid);
+    const L = (LIVE[tour.fid] || {}), w = setWins(Array.isArray(L.sets) ? L.sets.filter(Boolean) : []);
+    watchBar({ stage: f ? stageLabel(f) : 'Live', a: tour.a, b: tour.b, sets: w, labels: [tour.a, tour.b], bottom: (tour.names || [])[0] || '',
+      note: `${tour.best > 1 ? `best of ${tour.best} · ` : ''}${L.watching ? `👁 ${L.watching} watching · ` : ''}hands stay hidden` });
+  }
   function backFromMatch() {
+    unwatchBar();
     const shared = NET.sharedTour();   // a shared tournament's "Play online" match goes back to that tournament
     RUN++;
     NET.leave();
@@ -16858,8 +17095,10 @@ const OTOUR = (() => {
         t.teams = [];
         for (let i = 0; i < pool.length; i += 2) t.teams.push({ id: 't' + (i / 2 + 1), name: `${pool[i].name} & ${pool[i + 1].name}`, p: [pool[i].name, pool[i + 1].name], uids: [pool[i].uid, pool[i + 1].uid] });
         t.fixtures = [];
+        // a rolling round robin (Royale Night): the first matches now, the rest paired as matches end
+        if (t.rolling) { t.rollV = 1; t.stage = 'group'; pairUp(t); t.fixtures.forEach(f => (f.at = t.startAt)); }
         // Royale Night plays a set number of rounds (rrRounds), not every team against every team
-        TOUR._roundRobin(t.teams.map(x => x.id)).slice(0, t.rrRounds || undefined).forEach((games, r) => games.forEach(([a, b], k) => t.fixtures.push({ id: `r${r + 1}m${k + 1}`, stage: 'group', round: r, a, b, sets: [], done: false, at: slotAt(t, r) })));
+        else TOUR._roundRobin(t.teams.map(x => x.id)).slice(0, t.rrRounds || undefined).forEach((games, r) => games.forEach(([a, b], k) => t.fixtures.push({ id: `r${r + 1}m${k + 1}`, stage: 'group', round: r, a, b, sets: [], done: false, at: slotAt(t, r) })));
         t.stage = 'group'; t.drawnAt = t.at;
         return JSON.stringify(t);
       });
@@ -17074,18 +17313,107 @@ const OTOUR = (() => {
       : (() => { const L = LIVE[next.id] || {}, w = setWins(Array.isArray(L.sets) ? L.sets.filter(Boolean) : []); return `<span class="eyebrow">${stageLabel(next)} · in play · best of ${T.sets[next.stage]}</span><div class="ot-cd"><small>${esc(tname(next.a))} v ${esc(tname(next.b))}</small><b>${w[0]}–${w[1]}</b></div><span class="ot-cut">Set ${w[0] + w[1] + 1}: <b>${L.a || 0}–${L.b || 0}</b></span>`; })();
     return `${head(`${T.stage === 'done' ? 'Finished' : T.stage === 'ko' ? 'Knockouts' : 'Round robin'} · ${T.teams.length} teams · code ${esc(code)}`)}
       <div class="panel ot-hero" ${T.stage === 'done' ? 'hidden' : ''}>
-        ${clock}
-        ${t ? `<div class="ot-mine"><span class="eyebrow">Your team</span><b>${esc(t.name)}</b>${f ? `<span>${stageLabel(f)} at ${hm(f.at)} · v <b>${esc(tname(f.a === t.id ? f.b : f.a))}</b>${f.stage === 'group' ? '' : ` · best of ${T.sets[f.stage]}`}</span>` : T.stage === 'ko' ? '<span>Out of the running. Follow the knockouts below.</span>' : ''}</div>` : S && WAIT[S.uid] ? '<p class="opt-note">You are on standby. Your seat opens here by itself.</p>' : '<p class="opt-note">You are watching. Every result lands here as it happens.</p>'}
+        ${T.rollV && T.stage === 'group' && t && !myLive() ? rollingHero(t) : clock}
+        ${T.rollV && T.stage === 'group' && t && !myLive() ? '' : t ? `<div class="ot-mine"><span class="eyebrow">Your team</span><b>${esc(t.name)}</b>${f ? `<span>${stageLabel(f)} at ${hm(f.at)} · v <b>${esc(tname(f.a === t.id ? f.b : f.a))}</b>${f.stage === 'group' ? '' : ` · best of ${T.sets[f.stage]}`}</span>` : T.stage === 'ko' ? '<span>Out of the running. Follow the knockouts below.</span>' : ''}</div>` : S && WAIT[S.uid] ? '<p class="opt-note">You are on standby. Your seat opens here by itself.</p>' : '<p class="opt-note">You are watching. Every result lands here as it happens.</p>'}
         ${t && myLive() && NET.code !== myLive().room ? '<button class="btn gold lg" id="ot-go-table">Go to my table</button>' : ''}
-        ${f ? '<p class="opt-note">Stay on this page. Your table opens by itself when your match starts.</p>' : ''}
+        ${f && !(T.rollV && T.stage === 'group') ? '<p class="opt-note">Stay on this page. Your table opens by itself when your match starts.</p>' : ''}
       </div>
-      ${standbyPanel(t)}${T.stage === 'done' ? champPanel() : ''}${T.stage === 'group' ? '' : bracket()}${board()}${feed()}
+      ${standbyPanel(t)}${T.stage === 'done' ? champPanel() : ''}${T.rollV && T.stage === 'group' ? queuePanel(t) + nowPlaying() : ''}${T.stage === 'group' ? '' : bracket()}${board()}${feed()}
       <div class="panel tr-sec"><h4>Teams <small>${T.teams.length}</small></h4>
         <div class="ot-teams">${T.teams.map((x, i) => `<div class="ot-team ${t && x.id === t.id ? 'me' : ''}"><span class="ot-n">${i + 1}</span><b>${esc(x.name)}</b>${x.uids.map(u => `<i class="ot-dot ${u && onPage(u) ? 'on' : ''} ${u ? '' : 'cpu'}"></i>`).join('')}</div>`).join('')}</div>
         <button class="btn ghost sm" id="ot-replay">Watch the draw again</button></div>
-      ${rounds.map(r => `<div class="panel tr-sec"><h4>Round ${r + 1} <small>${hm(T.fixtures.find(x => x.round === r).at)}</small></h4>
+      ${T.rollV ? '' : rounds.map(r => `<div class="panel tr-sec"><h4>Round ${r + 1} <small>${hm(T.fixtures.find(x => x.round === r).at)}</small></h4>
         ${T.fixtures.filter(x => x.round === r && x.stage === 'group').map(x => `<div class="tr-fx ot-fx ${t && (x.a === t.id || x.b === t.id) ? 'me' : ''}"><div class="tr-fx-teams"><span>${esc(tname(x.a))}</span><span class="vs">v</span><span>${esc(tname(x.b))}</span></div><div class="tr-fx-res">${fxRes(x)}</div></div>`).join('')}
         ${T.teams.length % 2 ? `<p class="opt-note">Resting: ${esc(tname(restingIn(r)))}</p>` : ''}</div>`).join('')}`;
+  }
+  /* ---------------- rolling round robin (release 2) ----------------
+     No fixed rounds: as a match ends, both teams are free, and the director pairs the free teams that have
+     waited longest with a team they haven't played yet. The table opens a minute later. Nobody sits out a round. */
+  const MATCHES = () => T.rrRounds || 4;
+  const playedBy = id => T.fixtures.filter(x => x.stage === 'group' && x.done && (x.a === id || x.b === id)).length;
+  const liveFx = () => T.fixtures.filter(x => !x.done && LIVE[x.id] && LIVE[x.id].room && !LIVE[x.id].end);
+  const nextFx = id => T.fixtures.find(x => !x.done && (x.a === id || x.b === id));
+  // free teams in the order they are paired: longest waiting first
+  const freeTeams = () => T.teams.filter(x => !nextFx(x.id) && playedBy(x.id) < MATCHES()).map(x => ({ t: x, since: x.freeAt || T.startAt })).sort((a, b) => a.since - b.since);
+  // the soonest a table frees up: a match ends at 12 balls or on its clock, whichever comes first
+  const soonest = () => Math.min(...liveFx().map(x => (LIVE[x.id].endAt || x.at + T.minutes * 60000) - now()).filter(ms => ms > 0), Infinity);
+  function rollingHero(t) {
+    if (!t) return '';
+    const f = nextFx(t.id), n = playedBy(t.id), L = f && LIVE[f.id];
+    const opp = f && tname(f.a === t.id ? f.b : f.a);
+    if (f && L && L.room) return '';
+    if (f) return `<span class="eyebrow">Match ${n + 1} of ${MATCHES()} · table ready</span><div class="ot-cd"><small>Starts in</small><b data-cd="${f.at}">${left(f.at - now())}</b></div>
+      <div class="ot-mine"><span class="eyebrow">Your team</span><b>${esc(t.name)}</b><span>v <b>${esc(opp)}</b> · you haven't played them yet</span></div>`;
+    if (n >= MATCHES()) return `<span class="eyebrow">Round robin · all ${MATCHES()} played</span><div class="ot-mine"><b>${esc(t.name)}</b><span>The knockouts are drawn when the last match ends. Watch one below.</span></div>`;
+    const q = freeTeams(), pos = q.findIndex(x => x.t.id === t.id), eta = soonest();
+    return `<span class="eyebrow">Match ${n + 1} of ${MATCHES()}</span><div class="ot-cd"><small>Your next opponent is free in about</small><b>${eta === Infinity ? '1 min' : Math.max(1, Math.round(eta / 60000)) + ' min'}</b></div>
+      <div class="ot-mine"><span class="eyebrow">Your team</span><b>${esc(t.name)}</b><span>${pos <= 0 ? 'First in line: you play the next team that finishes' : `${ordinal(pos + 1)} in line`}${q.length > 1 && pos === 0 ? ` and hasn't played you` : ''}.</span></div>
+      <p class="opt-note">Watch a match while you wait. Your table opens by itself.</p>`;
+  }
+  function queuePanel(t) {
+    const q = freeTeams();
+    if (!q.length) return '';
+    return `<div class="panel tr-sec ot-queue"><h4>Waiting for a table <small>${q.length} ${q.length === 1 ? 'team' : 'teams'}</small></h4>
+      ${q.map((x, i) => `<div class="ot-q ${t && x.t.id === t.id ? 'me' : ''}"><span class="ot-n">${i + 1}</span><b>${esc(x.t.name)}</b><small>${playedBy(x.t.id)} of ${MATCHES()} played · waiting <span data-up="${x.since}">${left(now() - x.since)}</span></small></div>`).join('')}
+      <p class="opt-note">As a match ends, its teams join the line. The two who have waited longest and haven't met play next, a minute later.</p></div>`;
+  }
+  function nowPlaying() {
+    const fs = liveFx();
+    if (!fs.length) return '';
+    return `<div class="panel tr-sec ot-now"><h4>Now playing <small>${fs.length} ${fs.length === 1 ? 'table' : 'tables'}</small></h4>
+      ${fs.map((x, i) => { const L = LIVE[x.id], end = L.endAt || x.at + T.minutes * 60000; return `<div class="ot-np"><div class="ot-np-t"><span>${esc(tname(x.a))}</span><b>${L.a || 0}–${L.b || 0}</b><span>${esc(tname(x.b))}</span></div>
+        <div class="ot-np-f"><small>Table ${i + 1} · <span data-cd="${end}">${left(end - now())}</span> left${L.watching ? ` · 👁 ${L.watching}` : ''}</small><button class="btn ghost sm ot-watch" data-watch="${x.id}">Watch</button></div></div>`; }).join('')}</div>`;
+  }
+  /* ---------------- a seat open (release 2) ----------------
+     A team plays on with the computer for a missing partner. Anyone online in the app who isn't in this tournament gets
+     the offer; the first to tap takes the computer's seat from the next game, under their own name. */
+  function seatOffer(o, take) {
+    $('.ot-seat')?.remove();
+    const m = el('div', 'rk-sheet ot-seat');
+    m.innerHTML = `<div class="rk-panel panel nt-inv"><div class="nt-inv-crest" aria-hidden="true">♛</div><span class="eyebrow">${esc(o.tour)} · live now</span>
+      <h3 class="display foil">A seat is open</h3>
+      <p class="ot-seat-why"><b>${esc(o.partner)}</b> is playing with the computer since ${esc(o.out)} dropped out.</p>
+      <div class="ot-seat-m"><div><span>${esc(o.a)}</span><b>${o.score[0]}</b></div><div><span>${esc(o.b)}</span><b>${o.score[1]}</b></div><small>${esc(o.stage)} · ${o.left} left</small></div>
+      <p class="opt-note">You'd play as <b>${esc(o.as)}</b> for the rest of the night, from the next game. Free: no token needed. If the team wins the night, you share the crown.</p>
+      <button class="btn gold lg" data-c="take">Take the seat</button><button class="btn ghost" data-c="no">Not now</button>
+      <small class="ot-seat-first">The first to tap gets it.</small></div>`;
+    document.body.appendChild(m);
+    $('[data-c=no]', m).onclick = () => m.remove();
+    $('[data-c=take]', m).onclick = () => { m.remove(); if (take) take(); };
+    return m;
+  }
+  // an offer from net.js (open/{room} with a seat): checks, then the seat, then this phone follows the tournament
+  function offerSeat(g, take) {
+    const x = g.seatOpen, left = x.endAt ? Math.max(1, Math.round((x.endAt - now()) / 60000)) + ' min' : 'knockout';
+    return seatOffer({ tour: g.name || 'Tournament', partner: x.partner, out: x.out, a: x.a, b: x.b, score: x.balls || [0, 0], stage: x.stage || 'Live', left, as: NET.myName() }, take);
+  }
+  async function standIn(g) {
+    const x = g.seatOpen;
+    if (!NIGHTS._t.nameOk(SETTINGS.name)) { UI.toast('Choose your name first, then take the seat'); return; }
+    try {
+      S = S || await NET.session();
+      const d = JSON.parse((await S.db.ref(`tours/${x.code}/data`).get()).val() || 'null');
+      if (d && d.teams && d.teams.some(t => t.uids.includes(S.uid))) { UI.toast("You're already playing in this tournament"); return; }
+      if (!(await NET.takeSeat(g.code, x.s))) { UI.toast('Someone else took that seat'); return; }
+      open(x.code);
+      await NET.joinRoom(g.code);
+      UI.toast('You play from the next game');
+    } catch (e) { console.warn(e); UI.toast("Couldn't take the seat. It may have gone"); }
+  }
+  /* ---------------- watching a match (release 2) ----------------
+     Anyone on the tournament page can watch a live table: the cards played, the scores and the clock, never a hand. */
+  function unwatchBar() { $('#ot-watchbar')?.remove(); $('.ot-wb-me')?.remove(); document.body.classList.remove('ot-watching'); }
+  function watchBar(o) {
+    $('#ot-watchbar')?.remove();
+    const b = el('div', 'ot-watchbar', `<div class="ot-wb-l"><span class="eyebrow"><i class="ot-wb-dot"></i>Watching · ${esc(o.stage)}</span><b>${esc(o.a)} <em>${o.sets[0]}–${o.sets[1]}</em> ${esc(o.b)}</b><small>${o.note}</small></div>
+      <button class="btn sm" id="ot-wb-leave">Leave</button>`);
+    b.id = 'ot-watchbar';
+    $('#game').appendChild(b);
+    $('.ot-wb-me')?.remove();
+    if (o.bottom) $('#game').appendChild(el('div', 'ot-wb-me', esc(o.bottom)));
+    document.body.classList.add('ot-watching');
+    (o.labels || []).forEach((n, i) => { const e = $('#tn-' + i); if (e) e.textContent = n; });
+    $('#ot-wb-leave').onclick = () => { unwatchBar(); if (!demo) backFromMatch(); };
   }
   // standby: who is waiting for a seat, and for a standby player, what happens next
   function standbyPanel(t) {
@@ -17286,7 +17614,7 @@ const OTOUR = (() => {
     $('#ot-tr-share', ov).onclick = () => shareText(`🏆 ${T.name}\nChampions: ${tname(P.champ)} (final ${P.score} v ${tname(P.runner)})${P.semis.length ? `\nSemi-finalists: ${P.semis.map(tname).join(', ')}` : ''}\n\n${standings().map((r, i) => `${i + 1}. ${r.name} — ${r.pts} pts`).join('\n')}\n\nPlayed online on Thunee Royale`);
   }
 
-  const stageLabel = f => (f.stage === 'group' ? `Round ${f.round + 1}` : { qf: 'Quarter-final', sf: 'Semi-final', final: 'Final' }[f.stage]);
+  const stageLabel = f => (f.stage === 'group' ? (T && T.rollV ? 'Round robin' : `Round ${f.round + 1}`) : { qf: 'Quarter-final', sf: 'Semi-final', final: 'Final' }[f.stage]);
   // the knockout bracket: each tie with its sets, the set in play live, and the rounds still to come
   function bracket() {
     const t = myTeam(), stages = ['qf', 'sf', 'final'];
@@ -17299,7 +17627,7 @@ const OTOUR = (() => {
       const L = LIVE[f.id] || {}, sets = f.done ? f.sets : (Array.isArray(L.sets) ? L.sets.filter(Boolean) : []), w = setWins(sets);
       const live = !f.done && L.room && !L.end;
       const side = (id, k) => `<div class="ot-tt ${f.done && f.winner === id ? 'win' : f.done ? 'out' : ''} ${t && id === t.id ? 'me' : ''}"><span>${esc(tname(id))}</span><b>${w[k]}</b></div>`;
-      return `<div class="ot-tie ${live ? 'live' : ''}">${side(f.a, 0)}${side(f.b, 1)}
+      return `<div class="ot-tie ${live ? 'live' : ''}">${side(f.a, 0)}${side(f.b, 1)}${live ? `<button class="btn ghost sm ot-watch" data-watch="${f.id}">Watch${L.watching ? ` · 👁 ${L.watching}` : ''}</button>` : ''}
         <small>${f.walkover ? 'Walkover' : f.forfeit ? 'Nobody showed · higher seed through' : sets.length ? sets.map(x => `${x.a}–${x.b}`).join(' · ') : ''}${live ? `${sets.length ? ' · ' : ''}<em>● set ${sets.length + 1}: ${L.a || 0}–${L.b || 0}</em>` : ''}${!f.done && !live ? `${hm(f.at)} · best of ${T.sets[s]}` : ''}</small></div>`;
     };
     return `<div class="panel ot-bracket"><h4>Knockouts</h4><div class="ot-br-cols">${cols.map(s => {
@@ -17318,6 +17646,7 @@ const OTOUR = (() => {
     $('#ot-forget', body)?.addEventListener('click', () => { forget(code); leave(); });
     $('#ot-replay', body)?.addEventListener('click', () => reveal());
     $('#ot-trophy', body)?.addEventListener('click', () => trophy());
+    $$('[data-watch]', body).forEach(b => (b.onclick = () => watch(b.dataset.watch)));
   }
   function tick() {
     if (!active) return;
@@ -17387,12 +17716,16 @@ Or open Thunee Royale → Tournament → Join and enter code ${code}, then tap R
   function listItems() {
     return mine().slice().reverse().map(x => `<button class="panel tr-item ot-item" data-ot="${esc(x.code)}"><b>${esc(x.name)}</b><span>Online · ${when(x.startAt)} · code ${esc(x.code)}</span></button>`).join('');
   }
+  setInterval(() => $$('[data-up]').forEach(e => (e.textContent = left(now() - +e.dataset.up))), 1000);
   return {
     open, newForm, listItems, backFromMatch, remindAgain: () => remindMine(true), isActive: () => active, stop: detach,
     back() { if (!active) return false; if ($('.ot-reveal')) { $('.ot-reveal').remove(); return true; } if (view === 'new') { active = false; TOUR.open(null); return true; } leave(); return true; },
     _state: () => ({ code, T, REG, HERE, DIR, isDir: isDir() }),
     // ?demo= screenshots: a tournament on screen without the server
     _update(t) { T = t; announce(); render(); },
+    _seatOffer: seatOffer, _watchBar: watchBar,
+    watching, offerSeat, standIn, unwatchBar,
+    _t: { pairUp, nextRound, startKnockouts, applySubs, rollOn, standings: t => standings(t), set: o => { if (o.T) T = o.T; if (o.LIVE) LIVE = o.LIVE; } },
     _scene(o) { demo = true; S = { uid: o.me, db: null, TS: Date.now() }; code = o.T.share; T = o.T; REG = o.REG || {}; HERE = o.HERE || {}; LIVE = o.LIVE || {}; WAIT = o.WAIT || {}; active = true; view = null; hereOn = true; UI.showScreen('tour'); announce(); render(); clearInterval(iv); iv = setInterval(tick, 1000); }
   };
 })();
@@ -17736,7 +18069,7 @@ const NIGHTS = (() => {
     const name = `Royale Night${single ? '' : ` ${b.letter}`} · ${new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
     return { id: 'o' + code, kind: 'online', open: true, night: wk, bracket: b.letter, share: code, owner: by, organiser: 'Royale Night', name, created: at,
       startAt: t, cutoffAt: at, minutes: FORMAT.minutes, sets: FORMAT.sets, koMinutes: FORMAT.koMinutes, rrRounds: ROUNDS, rules: 'table',
-      gap: 3, stage: 'reg', players: [], teams: [], fixtures: [], champion: null, at };
+      gap: 3, rolling: true, stage: 'reg', players: [], teams: [], fixtures: [], champion: null, at };
   }
 
   /* ---------------- state ---------------- */
@@ -18854,6 +19187,55 @@ window.__androidBack = function () {
           }
         }
         OTOUR._scene({ T, REG, HERE, LIVE, WAIT, me: scene === 'otreg' ? 'u0' : scene === 'otregp' ? 'u4' : scene === 'otstandby' ? 'u10' : 'u2' });
+        break;
+      }
+      case 'otroll': case 'otrollwait': case 'otbrlive': {
+        // release 2 screens: the rolling round robin (no fixed rounds, nobody sits out) and watching a live knockout
+        NET.syncClock = () => {};
+        const names = ['Abu', 'Zaid', 'Priya', 'Yusuf', 'Devan', 'Nadia', 'Imran', 'Fatima', 'Kreesan', 'Bilal', 'Chloe', 'Thabo', 'Raj', 'Faiz'];
+        const t0 = Date.now() - 38 * 60000;
+        const T = { id: 'oNITE', kind: 'online', share: 'RN49', owner: 'u0', name: 'Royale Night', night: true, rolling: true, rollV: 1, rrRounds: 4, created: t0, startAt: t0, cutoffAt: t0 - 180000, minutes: 20, sets: { qf: 1, sf: 3, final: 3 }, koMinutes: 0, gap: 1, stage: 'group', players: names, teams: [], fixtures: [] };
+        for (let i = 0; i < names.length; i += 2) T.teams.push({ id: 't' + (i / 2 + 1), name: `${names[i]} & ${names[i + 1]}`, p: [names[i], names[i + 1]], uids: ['u' + i, 'u' + (i + 1)] });
+        const REG = {}, HERE = {}, LIVE = {};
+        names.forEach((p, i) => { REG['u' + i] = { name: p, at: i }; HERE['u' + i] = { on: true, at: Date.now() }; });
+        const fx = (id, a, b, at, res, doneAt) => { const f = { id, stage: 'group', round: 0, a, b, sets: res ? [{ a: res[0], b: res[1] }] : [], done: !!res, at }; if (res) { f.winner = res[0] > res[1] ? a : res[1] > res[0] ? b : null; f.doneAt = doneAt; } T.fixtures.push(f); return f; };
+        const m = mins => t0 + mins * 60000;
+        if (scene !== 'otbrlive') {
+          // first matches at the start; the ones that ended early were paired again a minute later
+          fx('g1', 't1', 't2', m(0), [12, 4], m(14)); fx('g2', 't3', 't4', m(0), [7, 6], m(20)); fx('g3', 't5', 't6', m(0), [3, 9], m(21));
+          fx('g4', 't7', 't1', m(15), [6, 12], m(31)); fx('g5', 't2', 't3', m(21), null); fx('g6', 't4', 't5', m(22), null); fx('g7', 't6', 't7', m(32), null);
+          LIVE.g5 = { room: 'R5', a: 5, b: 7, endAt: m(41), watching: 3 }; LIVE.g6 = { room: 'R6', a: 8, b: 2, endAt: m(42) }; LIVE.g7 = { room: 'R7', a: 1, b: 0, endAt: m(52), watching: 1 };
+          // Abu & Zaid (t1) won both and wait for a free team; in otroll they are paired already
+          T.teams[0].freeAt = Date.now() - 95000;
+          if (scene === 'otroll') { fx('g8', 't1', 't3', Date.now() + 38000, null); delete LIVE.g5; T.fixtures.find(f => f.id === 'g5').done = true; T.fixtures.find(f => f.id === 'g5').sets = [{ a: 6, b: 9 }]; T.fixtures.find(f => f.id === 'g5').winner = 't3'; T.fixtures.find(f => f.id === 'g5').doneAt = Date.now() - 22000; T.teams[1].freeAt = Date.now() - 22000; }
+        } else {
+          T.stage = 'ko'; T.rolling = true;
+          const done = (id, stage, round, a, b, sets) => { const w = sets.reduce((s, x) => (x.a > x.b ? s + 1 : s - 1), 0); T.fixtures.push({ id, stage, round, a, b, sets, done: true, winner: w > 0 ? a : b, at: m(0), doneAt: m(90 + round) }); };
+          done('qf1', 'qf', 0, 't1', 't7', [{ a: 12, b: 5 }]); done('qf2', 'qf', 1, 't4', 't5', [{ a: 9, b: 12 }]); done('qf3', 'qf', 2, 't2', 't6', [{ a: 12, b: 10 }]); done('qf4', 'qf', 3, 't3', 't8', [{ a: 12, b: 3 }]);
+          T.teams.push({ id: 't8', name: 'Sam & Wags', p: ['Sam', 'Wags'], uids: ['u14', 'u15'] });
+          done('sf1', 'sf', 0, 't1', 't5', [{ a: 12, b: 8 }, { a: 12, b: 11 }]);
+          T.fixtures.push({ id: 'sf2', stage: 'sf', round: 1, a: 't2', b: 't3', sets: [{ a: 12, b: 7 }], done: false, at: m(100) });
+          LIVE.sf2 = { room: 'RS2', a: 7, b: 4, sets: [{ a: 12, b: 7 }], watching: 14 };
+          store.set('ot.rev.RN49', true);
+        }
+        store.set('ot.rev.RN49', true);
+        OTOUR._scene({ T, REG, HERE, LIVE, me: scene === 'otbrlive' ? 'u6' : 'u0' });
+        if (scene === 'otbrlive') setTimeout(() => $('.ot-bracket')?.scrollIntoView({ block: 'start' }), 300);
+        break;
+      }
+      case 'otseat': {
+        // release 2: a seat open in a live tournament, offered to anyone in the app who isn't playing in it
+        setTimeout(() => OTOUR._seatOffer({ tour: 'Royale Night', partner: 'Abe', out: 'Skinny', a: 'Abe & Computer', b: 'Hansie & Mo', score: [5, 3], stage: 'Match 2 of 4', left: '11 min', as: SETTINGS.name && !/^you$/i.test(SETTINGS.name) ? SETTINGS.name : 'Abu' }), 500);
+        break;
+      }
+      case 'otwatch': {
+        // release 2: watching the semi-final from the bracket: the table, cards played, never a hand
+        tableScene();
+        G.mode = 'online'; G.tourMatch = true; G.endAt = null;
+        G.players = [{ name: 'Priya', human: true }, { name: 'Devan', human: true }, { name: 'Yusuf', human: true }, { name: 'Nadia', human: true }];
+        H.hands[0] = [];
+        UI.enterGame();
+        setTimeout(() => { UI.renderAll(); UI.setTurn(1); OTOUR._watchBar({ stage: 'Semi-final', a: 'Priya & Yusuf', b: 'Devan & Nadia', sets: [1, 0], note: 'Set 2 · best of 3 · 👁 14 watching · hands stay hidden', labels: ['Priya & Yusuf', 'Devan & Nadia'], bottom: 'Priya' }); }, 900);
         break;
       }
       case 'tourinvite': case 'tourcard': {
