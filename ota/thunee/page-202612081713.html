@@ -3795,7 +3795,7 @@ html.still .nb-ping.d2 { opacity: .25; transform: scale(1.05); }
 <!-- VAR review -->
 <div class="var" id="var" hidden></div>
 <script>
-const PAGE_VERSION = 202612081638;
+const PAGE_VERSION = 202612081713;
 'use strict';
 /* =====================================================================
    CORE: constants, helpers, settings, storage, sound
@@ -6502,6 +6502,7 @@ const ask = (s, fn, ...args) => {
 };
 // online: a player dropped out, so the computer answers for their seat until they rejoin
 function autoAnswer(s, fn, args = []) {
+  if (!H) return null;   // the game closed before this answer was due: nobody is waiting for it
   try {
     if (fn === 'promptPlay') return aiChoose(s);
     if (fn === 'promptTrump') { const o = args[0] || {}; const r = aiTrumpChoice(s, !!o.allowLast); return r.last || r.card ? r : { card: H.hands[s][0] }; }
@@ -10787,7 +10788,7 @@ const UI = (() => {
   }
 
   function visibleCount(s) {
-    if (!H) return 0;
+    if (!H || !H.hands[s]) return 0;
     if (shown) return Math.min(shown[s], H.hands[s].length);
     return H.hands[s].length;
   }
@@ -10928,6 +10929,7 @@ const UI = (() => {
     const host = $('#hand');
     if (!H || !host) return;
     const s = G.viewSeat;
+    if (!H.hands[s]) { for (const e of handEls.values()) e.remove(); handEls.clear(); return; }
     const raw = H.hands[s].slice(0, visibleCount(s));
     // the trump card lying face down on the table stays in view for the player who laid it
     const ghost = H.trumpOut && H.trumpCard && H.trumpMaker === s && !H.revealed ? { ...H.trumpCard, id: 'T:' + H.trumpCard.id, ghost: true } : null;
@@ -11955,7 +11957,7 @@ const UI = (() => {
             : `${NET.client ? '<span class="opt-note">The host can start a rematch.</span>' : '<button class="btn gold lg" id="me-again">Rematch</button>'}<button class="btn lg" id="me-home">Home</button>`}
         </div></div></div>`;
       m.hidden = false;
-      $('#me-again')?.addEventListener('click', () => { m.hidden = true; startMatch(NET.on ? NET.matchCfg() : lastCfg); });
+      $('#me-again')?.addEventListener('click', () => { m.hidden = true; again(); });
       $('#me-home')?.addEventListener('click', () => { m.hidden = true; quit(); });
       // an online tournament match goes back to the tournament page, by itself after a while
       if (G.tourMatch && !moreSets) {
@@ -11969,6 +11971,11 @@ const UI = (() => {
 
   /* ---------------- menus ---------------- */
   let lastCfg = null;
+  // the same match again: online the room's settings, offline this phone's last settings, else the mode screen
+  function again() {
+    const cfg = NET.on ? NET.matchCfg() : lastCfg;
+    if (cfg) startMatch(cfg); else { quit(); openMode(); }
+  }
   // the game loop hit an error: never leave a table that looks alive but no longer moves
   function fatal() {
     pend = null;
@@ -12069,7 +12076,7 @@ const UI = (() => {
     $('#pm-resume').addEventListener('click', () => { $('#pause').hidden = true; });
     $('#pm-rules').addEventListener('click', () => { $('#pause').hidden = true; returnTo = 'game'; renderRules(0); show('rules'); });
     $('#pm-sound').addEventListener('click', () => { SETTINGS.sound = !SETTINGS.sound; saveSettings(); updateSoundLabel(); });
-    $('#pm-restart').addEventListener('click', () => { $('#pause').hidden = true; if (NET.client) { toast('Only the host can restart an online match.'); return; } $('#dock').hidden = true; $('#result').hidden = true; $$('.cine, .curtain, .toast, .zoom').forEach(e => e.remove()); $('#fly').innerHTML = ''; pend = null; startMatch(NET.on ? NET.matchCfg() : lastCfg); });
+    $('#pm-restart').addEventListener('click', () => { $('#pause').hidden = true; if (NET.client) { toast('Only the host can restart an online match.'); return; } $('#dock').hidden = true; $('#result').hidden = true; $$('.cine, .curtain, .toast, .zoom').forEach(e => e.remove()); $('#fly').innerHTML = ''; pend = null; again(); });
     $('#pm-quit').addEventListener('click', quit);
     $('#btn-last').addEventListener('click', () => {
       const lt = G.lastTrick, body = $('#lt-body');
@@ -13436,16 +13443,19 @@ const NET = (() => {
   }
   async function hostStart() {
     if (starting) return;   // a second tap on Start
+    if (!room || !meta) return;   // the room closed while the lobby was on screen
     starting = true; setTimeout(() => (starting = false), 3000);
     if (meta.tour && !meta.tour.auto) tourSets = (meta.tour.sets0 || []).filter(Boolean);   // sets already played in this tie
     const cfg = matchCfg();
     await room.child('ev').remove();
     await room.child('ans').remove();
+    if (!room) return;   // left the room while it was being cleared
     seq = 0; keyBase = Date.now().toString(36); lastSnap = {}; waiting = {};
     // on before the status changes: the real database fires our own meta listener at once, and "playing" while not on
     // reads as a restarted host (status back to lobby), which threw the other phones out of the game
     N.on = true; N.client = false; PACE = null;   // the host plays at its own pace
     await room.child('meta').update({ status: 'playing', hostOnline: true });
+    if (!room) return;
     room.child('meta/hostOnline').onDisconnect().set(false);
     // back after a dropped connection: the other phones see the host again
     listen(db.ref('.info/connected'), 'value', snap => { if (snap.val() === true && N.on && N.host && room) { room.child('meta/hostOnline').set(true); room.child('meta/hostOnline').onDisconnect().set(false); } });
