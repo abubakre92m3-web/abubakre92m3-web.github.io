@@ -981,6 +981,13 @@ html.still .cine .bolt-flash, html.still .cine svg.bolt { display: none; }
 .ol-tour > b { font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--brass-hi); }
 .ol-tour > b i { font-style: normal; color: var(--muted); font-size: 16px; margin: 0 6px; }
 .ol-tour p { margin: 0; color: var(--muted); font-size: 13.5px; }
+/* a guest's host has gone (src/net.js hostGoneBar): stays until the host is back or the player leaves */
+.host-gone { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 74px); z-index: 40; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px;
+  background: rgba(18, 10, 6, .98); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 107, 107, .5); box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+.host-gone .hg-l { display: flex; flex-direction: column; gap: 3px; }
+.host-gone .hg-l b { font-size: 15px; color: #fff3d6; }
+.host-gone .hg-l small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.host-gone .hg-b { display: flex; gap: 8px; justify-content: flex-end; }
 /* ===================== the trump card you laid, still in view ===================== */
 .hand .card.ghost-trump { filter: saturate(.75); opacity: .78; transform: var(--t) translateY(-10%) !important; cursor: help; }
 .hand .card.ghost-trump .face { box-shadow: 0 0 0 2px var(--brass), 0 0 16px rgba(217, 170, 79, .5); }
@@ -3788,7 +3795,7 @@ html.still .nb-ping.d2 { opacity: .25; transform: scale(1.05); }
 <!-- VAR review -->
 <div class="var" id="var" hidden></div>
 <script>
-const PAGE_VERSION = 202612081548;
+const PAGE_VERSION = 202612081638;
 'use strict';
 /* =====================================================================
    CORE: constants, helpers, settings, storage, sound
@@ -10780,8 +10787,9 @@ const UI = (() => {
   }
 
   function visibleCount(s) {
+    if (!H) return 0;
     if (shown) return Math.min(shown[s], H.hands[s].length);
-    return H ? H.hands[s].length : 0;
+    return H.hands[s].length;
   }
   // a face for each seat: yours from Settings → Profile, a friend's from their seat, the computer players' always the same
   const AI_FACES = { Priya: 3, Kreesan: 12, Thandi: 13, Yusuf: 2, Shanice: 19, Rajen: 9, Nadia: 14, Sibu: 4, Logan: 5, Ashika: 11, Devan: 18, Zaid: 15 };
@@ -11194,6 +11202,7 @@ const UI = (() => {
     else to = seatOrigin(s);
     SFX.flick();
     return fly(null, from, to, { duration: 330, faceUp: false, spin: p === 'bottom' ? 0 : 180, land3d: false }).then(() => {
+      if (!H) return;   // the game was closed while this card was in the air
       shown[s] = Math.min(shown[s] + 1, H.hands[s].length);
       if (p === 'bottom') renderHand(); else renderSeats();
     });
@@ -12101,7 +12110,7 @@ const UI = (() => {
     promptTrump, promptCall, promptThunee, promptTrips, promptJodi, promptMarials, sayMarials, saySpecial, myPlay, dropAsk, fatal, sayFourBall, promptJodiCheck, promptFoul, promptSpecial, promptPlay, ensureView,
     promptBlindCall, promptGiveWin, promptAcceptWin, promptBlindLastCheck, callBar, markDealt, callButton, sendJodi, holdSign, jodiReady: on => VIEW.setJodiReady(on), posOf: s => posOf(s), promptThuneeCall, interruptPlay, clearSlots, coach, dealCards, positionAll: layout,
     placeTrumpCard, returnTrumpCard, revealTrumpCard, revealLastCard, revealTrumpOnly, playAnim, collectTrick, zoomHand: i => H && H.tricks[i] && trickZoom(H.tricks[i], true),
-    seatEl: s => seatEls[s], buzzBig, tension, jodiPop, findDealer, promptArrange, promptCut, cutAnim, countBoard, promptOpen, promptCounter, scorePad, awardBalls, matchEnd, _turn: null
+    seatEl: s => seatEls[s], buzzBig, tension, jodiPop, findDealer, promptArrange, promptCut, cutAnim, countBoard, promptOpen, promptCounter, scorePad, awardBalls, matchEnd, quit, _turn: null
   };
 })();
 UI.boot();
@@ -13274,10 +13283,15 @@ const NET = (() => {
         if (cancelAsk) cancelAsk();
         UI.showScreen('online'); UI.toast('The host restarted the room.');
       }
-      if (!N.host && was && was.hostOnline && !meta.hostOnline) {
+      // the host's phone dropped off (also when this phone comes back into a game whose host is already gone)
+      if (!N.host && meta.status === 'playing' && meta.hostOnline === false && (!was || was.hostOnline !== false)) {
         UI.toast('The host lost connection — waiting for them…');
         clearTimeout(hostGone);
-        hostGone = setTimeout(() => { if (N.on && meta && !meta.hostOnline) UI.toast('The host is still away. Wait, or use the menu to leave the game'); }, 60000);
+        hostGone = setTimeout(() => { if (room && meta && meta.hostOnline === false) hostGoneBar('left'); }, HOST_WAIT);
+      }
+      if (!N.host && meta.hostOnline && was && was.hostOnline === false) {
+        clearTimeout(hostGone);
+        if (goneBar) { hostGoneBar(null); UI.toast('The host is back'); }
       }
       if (meta.status === 'playing' && !N.host && first) { first = false; rejoin(); }
       if (N.host && meta.tour && meta.tour.auto && meta.status === 'lobby' && !N.on && !meta.tour.done) autoStart();
@@ -13347,6 +13361,7 @@ const NET = (() => {
     }
   }
   function leave() {
+    clearTimeout(hostGone); clearTimeout(quietT); quietT = null; hostGoneBar(null);
     if (!room) return;
     if (N.watch) { detach(); room = null; N.watch = false; N.on = N.host = N.client = false; N.code = null; queue = []; busy = false; PACE = null; syncNonce = null; return; }
     if (N.host) closeOffer();
@@ -13364,6 +13379,38 @@ const NET = (() => {
     if (away0) away0.set(false);
     room = null; N.on = N.host = N.client = false; N.code = null; queue = []; busy = false; PACE = null;
     store.set('online.last', null);
+  }
+  /* A guest whose host has gone. The host's phone runs the game, so without it the table can't move: after a minute
+     of the host offline, or 3 minutes with nothing from the host while the game should be moving, a bar says so
+     and offers the way out (a tournament match goes back to the tournament page, where it can be picked again). */
+  const HOST_WAIT = 60000, HOST_QUIET = 180000;
+  let quietT = null, goneBar = null;
+  function hostGoneBar(kind) {
+    if (goneBar) goneBar.remove();
+    goneBar = null;
+    if (!kind || !$('#game')) return;
+    const tour = !!(meta && meta.tour);
+    const b = document.createElement('div');
+    b.id = 'host-gone'; b.className = 'host-gone'; b.dataset.kind = kind;
+    b.innerHTML = `<div class="hg-l"><b>${kind === 'left' ? 'The host has left the game' : 'The game has stopped'}</b>
+      <small>${kind === 'left' ? 'Their phone lost connection a minute ago.' : 'Nothing has come from the host for 3 minutes.'} The game can't go on without the host's phone.</small></div>
+      <div class="hg-b"><button class="btn sm" id="hg-wait">Wait</button><button class="btn sm gold" id="hg-leave">${tour ? 'Back to the tournament' : 'Leave'}</button></div>`;
+    $('#game').appendChild(b);
+    goneBar = b;
+    $('#hg-wait').onclick = () => { hostGoneBar(null); if (kind === 'quiet') hostQuiet(); };
+    $('#hg-leave').onclick = () => { hostGoneBar(null); if (tour) OTOUR.backFromMatch(); else UI.quit(); };
+  }
+  // a guest's clock on the host: reset by every event from the host
+  function hostQuiet() {
+    clearTimeout(quietT); quietT = null;
+    if (!N.on || !N.client || N.host || N.watch) return;
+    quietT = setTimeout(() => {
+      quietT = null;
+      if (!N.on || !N.client || !room) return;
+      if (!H || G.over) return;   // between matches: the next event from the host starts the clock again
+      if (padOpen) { hostQuiet(); return; }   // a score pad: the host may be reading it too
+      if (!goneBar) hostGoneBar('quiet');
+    }, HOST_QUIET);
   }
   function toastHome(msg) {
     leave();
@@ -13809,6 +13856,7 @@ const NET = (() => {
   }
   async function handle(ev) {
     stirred();
+    if (!N.host) { hostQuiet(); if (goneBar && goneBar.dataset.kind === 'quiet') hostGoneBar(null); }
     if (syncNonce && !(ev.k === 'sync' && ev.nonce === syncNonce) && ev.k !== 'start') return;
     if (ev.k === 'sync') { syncNonce = null; return; }
     if (ev.snap) applySnap(JSON.parse(ev.snap));
@@ -14360,7 +14408,7 @@ Or open Thunee Royale → Online → Join and enter room code ${N.code}.`;
   }
   N.report = report;
   // tests only (tests/online.test.js): plug in an in-memory database and reach the room steps directly
-  N.__test = { use(d, u) { db = d; uid = u; authUser = { uid: u, isAnonymous: true, providerData: [] }; }, createRoom, joinRoom, sitAt, hostStart, leave, get seats() { return seats; } };
+  N.__test = { use(d, u) { db = d; uid = u; authUser = { uid: u, isAnonymous: true, providerData: [] }; }, createRoom, joinRoom, sitAt, hostStart, leave, get seats() { return seats; }, get hostGone() { return goneBar && goneBar.dataset.kind; }, hostGoneBar };
   return Object.assign(N, { useDb, restoreDb, isNearby, createRoom, quickMatch, peek, previewSeats, hostAsk, interrupt, setSeatRank, postPrint, watchAgree, myWeek, claimRank, myRank, topRanks, myUid: () => uid, session, roomInfo, isRemote, ask, send, announce, openLobby, leave, watchOpen, startOpenGame, matchCfg, configured, shareTour, pushTour, fetchTour, watchTour, myId, tourJoin, watchTourPart, tourLive, syncClock, serverNow, loadScript, QR_LIB, gameCreate, gameFetch, gameUpdate, gameWatch, gameUnwatch, hostTourRoom, onMatchEnd, freeTourCode, dropTour, unwatchTour, myName, joinRoom, openTourRoom, beforeGame, afterGame, watchRoomMeta, tourRoom, sharedTour, watchRoom, takeSeat });
 })();
 /* =====================================================================
@@ -14407,9 +14455,11 @@ const REPORT = (() => {
     // a person thinking over their own card offline has no clock: that is not a stuck game
     return !NET.on && typeof asking !== 'undefined' && ALL_SEATS().some(s => G.players && G.players[s] && G.players[s].human && asking[s] > 0);
   }
+  // offline the score pad, the pause menu and a review wait for the person: reading them is not a stuck game
+  const panelOpen = () => !NET.on && document.querySelectorAll('.modal:not([hidden]), #var:not([hidden])').length > 0;
   function check() {
     const playing = typeof H !== 'undefined' && H && !G.over && $('#game') && !$('#game').hidden;
-    const quiet = document.hidden || (typeof HOLD !== 'undefined' && HOLD.seat != null) || waitingOnMe();
+    const quiet = document.hidden || (typeof HOLD !== 'undefined' && HOLD.seat != null) || waitingOnMe() || panelOpen();
     if (!playing || quiet) alive();
     else if (Date.now() - beat > STUCK_MS) { send('stuck', `no progress for ${Math.round((Date.now() - beat) / 1000)} s`, ''); alive(); }
     setTimeout(check, 15000);
