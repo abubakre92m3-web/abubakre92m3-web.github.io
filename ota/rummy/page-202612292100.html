@@ -1556,7 +1556,7 @@ html[data-table=lounge] .room { background: radial-gradient(ellipse at 50% 30%, 
 <div class="toast" id="toast" hidden></div>
 <pre id="selftest" hidden></pre>
 <script>
-const PAGE_VERSION = 202612292054;
+const PAGE_VERSION = 202612292100;
 'use strict';
 /* =====================================================================
    CORE: constants, the shoe, helpers, settings, storage, sound
@@ -5630,11 +5630,12 @@ const NET = (() => {
     try {
       const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (ADS.FAMILY.test(c)) {
-        // a private code: coins first; a code that isn't for coins may be a family pass
-        let got = null;
-        try { got = await COINS.redeem(c); } catch (e) { if (['used', 'full', 'tries'].includes(e.message)) throw new Error('coin-' + e.message); }
-        if (got) { renderStart(); COINS.burst(got.added); }
-        else { await ADS.redeem(c); renderStart(); UI.toast('Done. You can host with no ads.'); }
+        // a private code can give coins, a family pass (hosting with no ads), or both
+        let got = null, why = null, pass = false;
+        try { got = await COINS.redeem(c); } catch (e) { why = ['used', 'full', 'tries'].includes(e.message) ? new Error('coin-' + e.message) : null; }
+        try { await ADS.redeem(c); pass = true; } catch (e) { if (!got) throw why || e; }
+        renderStart();
+        if (got) COINS.burst(got.added, pass); else UI.toast('Done. You can host with no ads.');
       }   // docs/FAMILY-CODE.md
       else await joinRoom(code);
     } catch (e) { fail(e); } finally { onStep = null; }
@@ -5796,9 +5797,9 @@ const COINS = (() => {
     if (!coins()) return '';
     return `<button class="coin-use" id="coin-use">${img(30)}<span><b>Host for 1 hour</b><small>Uses 1 coin · you have ${coins()}. A game never stops when the hour ends.</small></span></button>`;
   }
-  function burst(n) {
+  function burst(n, pass) {
     const m = $('#sheet');
-    m.innerHTML = `<div class="panel sheet coin-got"><div class="coin-pile">${[0, 1, 2, 3, 4].map(i => `<span style="--k:${i}">${img(64)}</span>`).join('')}</div><h3>${n} coins for you</h3><p>1 coin hosts online for an hour, with no adverts.</p><div class="menu-list"><button class="btn gold" id="cg-ok">Lovely</button></div></div>`;
+    m.innerHTML = `<div class="panel sheet coin-got"><div class="coin-pile">${[0, 1, 2, 3, 4].map(i => `<span style="--k:${i}">${img(64)}</span>`).join('')}</div><h3>${n} coins for you</h3><p>${pass ? 'You can host online with no adverts.' : '1 coin hosts online for an hour, with no adverts.'}</p><div class="menu-list"><button class="btn gold" id="cg-ok">Lovely</button></div></div>`;
     m.hidden = false; m.onclick = null; SFX.chime();
     $('#cg-ok').onclick = () => UI.closeSheet();
   }
