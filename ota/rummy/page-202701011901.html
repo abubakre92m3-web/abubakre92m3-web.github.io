@@ -1480,6 +1480,13 @@ html[data-table=lounge] .room { background: radial-gradient(ellipse at 50% 30%, 
 .coin-pile { display: flex; justify-content: center; margin: 8px 0 14px; }
 .coin-pile span { margin: 0 -9px; animation: coinIn .5s calc(var(--k) * 90ms) cubic-bezier(.2, 1.5, .4, 1) backwards; }
 @keyframes coinIn { from { transform: translateY(-70px) scale(.5); opacity: 0; } }
+
+/* where does the joker go: each choice shows the run as it would look */
+#sheet [data-end]:has(.end-run) { display: flex; flex-direction: column; align-items: center; gap: 8px; height: auto; padding: 12px 10px; white-space: normal; }
+.end-run { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.end-run i { font: 700 13px/1 system-ui, sans-serif; font-style: normal; color: #1c1c22; background: #fffdf6; border-radius: 4px; padding: 6px 4px; min-width: 25px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.end-run i.red { color: #b3141f; }
+.end-run i.here { background: #14284f; color: #ffdf8a; box-shadow: 0 0 0 2px #ffdf8a; }
 </style>
 </head><body>
 <div class="room"></div>
@@ -1556,7 +1563,7 @@ html[data-table=lounge] .room { background: radial-gradient(ellipse at 50% 30%, 
 <div class="toast" id="toast" hidden></div>
 <pre id="selftest" hidden></pre>
 <script>
-const PAGE_VERSION = 202612292100;
+const PAGE_VERSION = 202701011901;
 'use strict';
 /* =====================================================================
    CORE: constants, the shoe, helpers, settings, storage, sound
@@ -2582,12 +2589,15 @@ const RULES = (() => {
    - After opening you only add to sets on the table, never start new ones.
    - Buying: 3 tokens each round, 4 in the last. A buy takes the discard plus
      2 hidden cards from the pack. The next player has first say (take, buy,
-     or let the buyer have it); for them a buy is their pick-up. Each buy by
-     someone else shows the next card down, which the table may buy too,
-     until the next player picks up (user 2026-11-08).
+     or let the buyer have it); for them a buy is their pick-up. Every buy,
+     the next player's too, shows the next card down, and anyone with a
+     token may buy that one, and so on (user 2026-11-08, 2027-01-01).
    - A set of 2s may be opened: there the 2s are naturals and only printed
      jokers are jokers. A natural that moves a table joker lets the player
-     choose the end it moves to (user 2026-11-08).
+     choose the end it moves to (user 2026-11-08): always asked, also when
+     the card was dragged (user 2027-01-01).
+   - A run with all 13 ranks, Ace to 2, is complete and leaves the table,
+     even with jokers in it (user 2027-01-01).
    - Going out: after opening, your last card(s) may go on the table and you
      are out with no discard. Discarding a last-card filler also takes you
      out, but costs 50 (user 2026-11-08).
@@ -2596,7 +2606,7 @@ const RULES = (() => {
    Run and joker placement reuse RULES.arrangeRun with the 2 as the wild rank.
    ===================================================================== */
 const BRIDGE = (() => {
-  const WILD = '2', HAND = 11, TOKENS = 3, SET_LEN = 3, BUY_EXTRA = 2;
+  const WILD = '2', HAND = 11, TOKENS = 3, SET_LEN = 3, BUY_EXTRA = 2, FULL = 13;
   const CONTRACTS = [
     { sets: 2, runs: 0, len: 4 }, { sets: 1, runs: 1, len: 4 }, { sets: 0, runs: 2, len: 4 },
     { sets: 3, runs: 0, len: 4 }, { sets: 1, runs: 1, len: 7 }, { sets: 0, runs: 3, len: 4 },
@@ -2629,13 +2639,30 @@ const BRIDGE = (() => {
     const jk = r.filter(x => x.jk).length;
     return jk < r.length - jk ? r : null;
   }
+  /* a joker put on one end of a run ('lo' before the first card, 'hi' after the last), or null when it can't stand
+     there. arrangeRun would rather read the suit's own 2 as a natural, so it always sent that 2 down beside the 3
+     and the player never got the other end (user 2027-01-01) */
+  function atEnd(run, card, end, suit) {
+    const edge = run[end === 'lo' ? 0 : run.length - 1], pos = edge.pos + (end === 'lo' ? -1 : 1);
+    if (pos < 1 || pos > 14 || run.length >= FULL) return null;
+    const jk = !(card.rank === WILD && card.suit === suit && pos === 2);
+    if (jk && edge.jk) return null;
+    const x = { card, pos, jk }, r = end === 'lo' ? [x, ...run] : [...run, x];
+    return r.filter(y => y.jk).length * 2 <= r.length ? r : null;
+  }
+  // a run with all 13 ranks, Ace to 2, is complete and leaves the table, jokers and all (user 2027-01-01)
+  const isComplete = m => m.kind === 'run' && m.cards.length >= FULL;
   // add cards to a run on the table. A natural on a joker's place moves the joker to
   // another place in the same run (a gap or an end); if it has nowhere to go, the card doesn't fit
   function extendRun(meld, cards, prefer) {
+    // one joker of the player's own: on the end they chose
+    if (prefer && cards.length === 1 && isJoker(cards[0])) { const e = atEnd(meld.cards, cards[0], prefer, meld.suit); if (e) return e; }
     const r = RULES.arrangeRun(meld.cards, cards, WILD, 1, prefer);
     if (!r) return null;
     if (!r.freed.length) return r.length === meld.cards.length + cards.length ? r : null;
     const kept = r.filter(x => !r.freed.includes(x.card));
+    // one joker moves: to the end the player chose, when it can stand there
+    if (prefer && r.freed.length === 1) { const e = atEnd(kept, r.freed[0], prefer, meld.suit); if (e) return e; }
     const back = RULES.arrangeRun(kept, r.freed, WILD, 1, prefer);
     return back && !back.freed.length && back.length === meld.cards.length + cards.length ? back : null;
   }
@@ -2895,18 +2922,19 @@ const BRIDGE = (() => {
     <h4>Jokers</h4>
     <ul><li>When you open, every set and run has more naturals than jokers. Never two jokers side by side in a run.</li>
     <li>A set on the table is a pile: once it is down, anyone can add any number of jokers to it.</li>
-    <li>A joker on the table is never taken back. Play the card it stands for and the joker moves to another place in the same run. If it could go at either end, you choose: drag your card to the left or right half of the run, or tap ◀ or ▶.</li></ul>
+    <li>A joker on the table is never taken back. Play the card it stands for and the joker moves to another place in the same run. If it could go at either end, the game asks you which.</li>
+    <li>A run with all 13 ranks, <b>Ace to 2</b>, is complete, even with jokers in it. It leaves the table.</li></ul>
     <h4>Buying</h4>
     <ul><li>Everyone gets <b>3 tokens</b> each round, and <b>4</b> in the last round. When someone discards, you can spend a token to buy that card: you get it plus <b>2 more</b> from the pack that nobody else sees.</li>
     <li>The next player in line has first say: take the card, buy it, or let the buyer have it. If several players ask, the first to ask gets it. For the next player, buying is their pick-up.</li>
-    <li>When someone else buys, the card under it shows. Until the next player picks up, anyone can ask to buy that card too, and the next player again has first say. Once they take a card or pick up from the pack, their turn starts.</li></ul>
+    <li>Every time a card is bought, the card under it shows and anyone with a token can buy that one too. If the next player hasn't picked up yet, they have first say on it. This goes on until nobody wants the card that shows.</li></ul>
     <h4>Fillers and going out</h4>
     <ul><li>Discarding a card that fits a set or run on the table costs <b>50 points</b>.</li>
     <li>If your last card fits the table, add it and you're out: no discard and no 50. Discard it instead and you're still out, but with 50 points.</li></ul>
     <h4>Scores</h4>
     <div class="tbl"><table><tr><th>Card left in hand</th><th>Points</th></tr><tr><td>3 to 8</td><td>5</td></tr><tr><td>9, 10, J, Q, K</td><td>10</td></tr><tr><td>Ace</td><td>15</td></tr><tr><td>2 (small joker)</td><td>25</td></tr><tr><td>Big joker</td><td>50</td></tr></table></div>`;
 
-  return { short, openFromGroups, groupLabel, WILD, HAND, TOKENS, tokensFor, BUY_EXTRA, SET_LEN, CONTRACTS, contract, describe, isJoker, value, handValue, makeRun, makeSet, extend, canAdd, isFiller, open, whyNot, findOpen, botAct, botDraw, botBuy, wants, RULES_HTML };
+  return { short, openFromGroups, groupLabel, WILD, HAND, TOKENS, tokensFor, BUY_EXTRA, SET_LEN, CONTRACTS, contract, describe, isJoker, value, handValue, makeRun, makeSet, extend, isComplete, canAdd, isFiller, open, whyNot, findOpen, botAct, botDraw, botBuy, wants, RULES_HTML };
 })();
 /* =====================================================================
    ENGINE — one match: rounds of pick up / lay down / discard until a
@@ -3163,8 +3191,19 @@ async function playTurn(s, r, from) {
   H.buyers = [];
   if (src === 'pass') src = 'stock';
   if (src === 'buy' && (!BB() || H.tokens[s] <= 0 || !H.open.length)) src = H.open.length ? 'open' : 'stock';
-  if (src === 'buy') await buy(s, r);
-  else {
+  if (src === 'buy') {
+    await buy(s, r);
+    // the card under a bought card is open for anyone to buy, whoever bought (user 2027-01-01)
+    while (H.open.length && ALL_SEATS().some(x => H.tokens[x] > 0)) {
+      const top = H.open[H.open.length - 1];
+      UI.toast(`${cardName(top)} is showing: anyone can buy it`);
+      const b = (await askBuyers(top, []))[0];
+      guard(r);
+      if (b == null) break;
+      await buy(b, r);
+      CHECK.reveals = (CHECK.reveals || 0) + 1;
+    }
+  } else {
     if (!H.stock.length) refillStock();
     const card = src === 'open' && H.open.length ? H.open.pop() : H.stock.pop();
     H.hands[s].push(card);
@@ -3183,7 +3222,7 @@ async function playOn(s, r, n0) {
     let act = await getAct(s);
     guard(r);
     if (n > 40) act = { discard: H.hands[s][H.hands[s].length - 1].id };
-    if (act.open && tryOpen(s, act.open)) { H.stale = 0; H.staleAsk = STALE_PASSES; for (let i = H.table.length - H.lastOpen; i < H.table.length; i++) await UI.layAnim(s, i); guard(r); continue; }
+    if (act.open && tryOpen(s, act.open)) { H.stale = 0; H.staleAsk = STALE_PASSES; for (let i = H.table.length - H.lastOpen; i < H.table.length; i++) await UI.layAnim(s, i); guard(r); await clearDone(s); guard(r); continue; }
     if (act.lay && !BB() && tryLay(s, act.lay, act.end)) { H.stale = 0; H.staleAsk = STALE_PASSES; await UI.layAnim(s, H.table.length - 1); guard(r); await clearDone(s); guard(r); continue; }
     if (act.add != null) {
       const freed = tryAdd(s, act.add, act.ids, act.end);
@@ -3255,10 +3294,11 @@ function tryAdd(s, idx, ids, end) {
 }
 // the end of a series a joker goes on, when the player chose one
 const endOf = e => (e === 'lo' || e === 'hi' ? e : undefined);
-/* a box set with all four suits and no jokers is complete: it leaves the table and that rank can open again */
+/* a box set with all four suits and no jokers is complete: it leaves the table and that rank can open again.
+   Beggars Bridge: a run with all 13 ranks leaves the table, jokers and all */
 async function clearDone(s) {
   for (;;) {
-    const idx = H.table.findIndex(m => m.kind === 'box' && RULES.isClosed(m));
+    const idx = H.table.findIndex(m => (BB() ? BRIDGE.isComplete(m) : m.kind === 'box' && RULES.isClosed(m)));
     if (idx < 0) return;
     await UI.clearAnim(s, idx);
     const [m] = H.table.splice(idx, 1);
@@ -3904,11 +3944,15 @@ const UI = (() => {
     if (!lo || !hi || key(lo) === key(hi)) return [];
     // the jokers being placed: the player's own, or one on the table that moves
     const at = r => r.cards.filter(x => x.jk && (cards.includes(x.card) || before.get(x.card) !== x.pos)).map(x => posName(x.pos, r.suit)).join(' and ');
-    return [{ end: 'lo', at: at(lo), label: `◀ Joker as ${at(lo)} at the front` }, { end: 'hi', at: at(hi), label: `Joker as ${at(hi)} at the back ▶` }];
+    // the suit's own 2 beside the 3 stands there as itself, but it is still the card being placed
+    const own = r => r.cards.filter(x => cards.includes(x.card) ? RULES.isJoker(x.card, H.wildRank) : before.has(x.card) && before.get(x.card) !== x.pos).map(x => posName(x.pos, r.suit)).join(' and ');
+    return [{ end: 'lo', at: at(lo) || own(lo), run: lo.cards, suit: lo.suit, label: `◀ Joker as ${at(lo) || own(lo)} at the front` }, { end: 'hi', at: at(hi) || own(hi), run: hi.cards, suit: hi.suit, label: `Joker as ${at(hi) || own(hi)} at the back ▶` }];
   }
+  // the run as it would look, as little cards: the joker being placed is the gold one
+  const endRun = c => `<span class="end-run" aria-hidden="true">${c.run.map((x, i) => { const own = i === (c.end === 'lo' ? 0 : c.run.length - 1), red = 'HD'.includes(c.suit); return `<i class="${own ? 'here' : ''}${red ? ' red' : ''}">${own ? '★' : ''}${posName(x.pos, c.suit)}</i>`; }).join('')}</span>`;
   function chooseEnd(choices) {
     return new Promise(res => {
-      openSheet(`<h3>Where does the joker go?</h3><p>It can go at either end of the ${isBB() ? 'run' : 'series'}.</p><div class="menu-list">${choices.map(c => `<button class="btn gold" data-end="${c.end}">${esc(c.label)}</button>`).join('')}<button class="btn" data-end="">Cancel</button></div>`);
+      openSheet(`<h3>Where does the joker go?</h3><p>It can go at either end of the ${isBB() ? 'run' : 'series'}.</p><div class="menu-list">${choices.map(c => `<button class="btn gold" data-end="${c.end}"><span>${esc(c.label)}</span>${endRun(c)}</button>`).join('')}<button class="btn" data-end="">Cancel</button></div>`);
       $$('#sheet [data-end]').forEach(b => (b.onclick = e => { e.stopPropagation(); closeSheet(); res(b.dataset.end || null); }));
       $('#sheet').onclick = e => { if (e.target === $('#sheet')) { closeSheet(); res(null); } };
     });
@@ -4168,7 +4212,7 @@ const UI = (() => {
       const m = $(`#melds .meld[data-i="${tgt.meld}"]`);
       m?.classList.add('hot');
       // a joker that could go at either end lands on the end it's dropped nearest
-      if (m && dragEnds(tgt.meld).length) m.classList.add('side-' + tgt.side);
+      if (m && !movesJoker(drag.ids) && dragEnds(tgt.meld).length) m.classList.add('side-' + tgt.side);
     }
     else if (tgt.group === null && tgt.inHand) { const s = el('div', 'drop-slot', 'New group'); s.style.left = tgt.slotX + 'px'; s.style.top = tgt.slotY + 'px'; $('#hand').appendChild(s); }
     else if (tgt.group != null) {
@@ -4193,6 +4237,8 @@ const UI = (() => {
     const r = m.getBoundingClientRect();
     return { meld: +m.dataset.i, side: px < r.left + r.width / 2 ? 'lo' : 'hi' };
   }
+  // Beggars Bridge: only naturals in the move, so a choice of ends is about a joker already on the table
+  const movesJoker = ids => isBB() && !ids.some(id => RULES.isJoker(myHand().find(c => c.id === id) || {}, H.wildRank));
   const dragEnds = idx => (drag && drag.ids ? endChoices(drag.ids.map(id => myHand().find(c => c.id === id)).filter(Boolean), idx) : []);
   function dragEnd(e) {
     const d = drag;
@@ -4203,7 +4249,8 @@ const UI = (() => {
     dragClean();
     if (tgt.meld != null) {
       SEL.clear(); d.ids.forEach(id => SEL.add(id));
-      if (canTake(tgt.meld)) { addTo(tgt.meld, ends.length ? tgt.side : undefined); return; }
+      // a joker of mine goes to the side I dropped it on; a table joker that has to move is always asked about
+      if (canTake(tgt.meld)) { addTo(tgt.meld, ends.length && !movesJoker(d.ids) ? tgt.side : undefined); return; }
       SEL.clear();
       if (PROMPT && PROMPT.kind === 'act') toast('Those cards don’t fit that set');
       renderAll();
@@ -4702,6 +4749,7 @@ const UI = (() => {
     renderTable();
     $(`#melds .meld[data-i="${idx}"]`)?.classList.add('done');
     SFX.chime();
+    if (m.kind === 'run') { await banner('Run complete', `${SUIT_NAME[m.suit]}, Ace to 2 · it leaves the table`, false, 1500); return; }
     await banner('Box set complete', `All four ${esc(m.rank)}s leave the table · ${esc(m.rank)}s can open again`, false, 1500);
   }
   async function discardAnim(s, card, filler) {
@@ -6889,6 +6937,19 @@ const DEMO = (() => {
         t('bridge: a moved joker goes to the front when the player picks the front', jkAt('lo'), '4');
         t('bridge: a moved joker goes to the back when the player picks the back', jkAt('hi'), '9');
       }
+      {
+        // 3♥ 4♥ (2♥ as 5♥) 6♥: the suit's own 2 used to be sent back beside the 3 every time
+        const r0 = [C('3', 'H'), C('4', 'H'), C('2', 'H'), C('6', 'H')].map((card, i) => ({ card, pos: i + 3, jk: i === 2 })), m = { kind: 'run', suit: 'H', cards: r0 };
+        const two = end => (B.extend(m, [C('5', 'H')], end) || { cards: [] }).cards.filter(x => x.card.rank === '2').map(x => x.pos + (x.jk ? 'j' : '')).join();
+        t('bridge: the run\'s own 2 can move to the front', two('lo'), '2');
+        t('bridge: the run\'s own 2 can move to the back', two('hi'), '7j');
+        const plain = { kind: 'run', suit: 'H', cards: B.makeRun([C('3', 'H'), C('4', 'H'), C('5', 'H'), C('6', 'H')], 4) };
+        const mine = end => B.extend(plain, [C('2', 'H')], end).cards.find(x => x.card.rank === '2').pos;
+        t('bridge: my own 2 of the suit goes to the end I choose', [mine('lo'), mine('hi')].join(), '2,7');
+        const jEnd = { kind: 'run', suit: 'H', cards: B.makeRun([C('5', 'H'), C('6', 'H'), C('7', 'H'), C('8', 'H'), JK(0), C('10', 'H'), JK(1)], 4, 'hi') };
+        t('bridge: a moved joker never lands beside another joker', B.extend(jEnd, [C('9', 'H')], 'hi').cards.find(x => x.card.id === JK(0).id).pos, 4);
+        t('bridge: a 12-card run is not complete', B.isComplete({ kind: 'run', suit: 'H', cards: Array(12).fill({}) }), false);
+      }
       t('bridge: a 2 is a joker in a run', !!B.makeRun([C('5', 'H'), C('2', 'C'), C('7', 'H'), C('8', 'H')], 4), true);
       const table = [{ id: 'm1', owner: 1, kind: 'set', rank: '7', cards: B.makeSet([C('7', 'C'), C('7', 'D'), C('7', 'S', 1)]).cards }];
       const onto = B.open([[C('7', 'H'), C('7', 'H', 1), C('7', 'S')], [C('K', 'D'), C('K', 'C'), C('K', 'S')]], table, 1);
@@ -6897,6 +6958,7 @@ const DEMO = (() => {
       const moved = B.extend(runJ, [C('7', 'H')]);
       t('bridge: the natural moves the joker along the run', !!moved && moved.cards.length === 5 && moved.freed.length === 0 && moved.cards.some(x => x.jk), true);
       const full = { kind: 'run', suit: 'H', cards: B.makeRun([C('A', 'H'), C('2', 'H'), C('3', 'H'), C('4', 'H'), C('5', 'H'), C('6', 'H'), C('7', 'H'), C('8', 'H'), C('9', 'H'), C('10', 'H'), C('J', 'H'), JK(0), C('K', 'H')], 4) };
+      t('bridge: Ace to 2 with jokers is complete', B.isComplete(full), true);
       t('bridge: a joker with nowhere to move keeps its place', !!B.extend(full, [C('Q', 'H')]), false);
       t('bridge: hand count 3 9 10 A 2 printed = 5+10+10+15+25+50', B.handValue([C('3', 'S'), C('9', 'D'), C('10', 'H'), C('A', 'C'), C('2', 'H'), JK(0)]), 115);
       const hand = [C('4', 'S'), C('4', 'H'), C('4', 'D'), C('J', 'C'), C('J', 'H'), C('2', 'D'), C('9', 'C'), C('K', 'S')];
@@ -6918,7 +6980,7 @@ const DEMO = (() => {
     await startMatch({ mode: 'offline', style: q.get('style') || 'rummy', players, diff: q.get('diff') || 'sharp', rounds, printedJokers: q.get('pj') !== 'off', softJokers: q.get('sj') !== 'off' });
     out.lastTable = H.table.map(x => `${playerName(x.owner)}: ${x.cards.map(y => cardName(y.card) + (y.jk ? '*' : '')).join(' ')}`);
     out.lastTurned = H.wild ? cardName(H.wild) + ' → jokers ' + H.wildRank : G.style === 'bridge' ? 'no turned card (2s are jokers)' : 'no light joker (house rule)';
-    if (G.style === 'bridge') out.bridge = { buys: CHECK.buys || 0, reveals: CHECK.reveals || 0, fillOuts: CHECK.fillOuts || 0, tokensLeft: H.tokens };
+    if (G.style === 'bridge') out.bridge = { buys: CHECK.buys || 0, reveals: CHECK.reveals || 0, fillOuts: CHECK.fillOuts || 0, runsCompleted: CHECK.cleared, tokensLeft: H.tokens };
     out.match = { players: n, decks: decksFor(n), rounds: G.round, over: G.over, scores: G.scores, history: G.history, turns: CHECK.turns, finishes: CHECK.finishes, melds: CHECK.melds, adds: CHECK.adds, swaps: CHECK.swaps, fillers: CHECK.fillers, boxSetsCompleted: CHECK.cleared, firstLapLaysRefused: CHECK.firstLapLays, hiddenSets: CHECK.hidden || 0, deadlocks: CHECK.deadlocks || 0, hiddenOf: CHECK.hiddenOf || 0, errors: CHECK.errors, seconds: +((performance.now() - t0) / 1000).toFixed(1) };
     const pre = $('#selftest'); pre.hidden = false; pre.textContent = JSON.stringify(out, null, 1);
     pre.style.cssText = 'position:fixed;inset:0;z-index:999;margin:0;padding:12px;background:#000;color:#9f9;font-size:11px;overflow:auto;white-space:pre-wrap';
