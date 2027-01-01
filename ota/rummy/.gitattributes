@@ -1,0 +1,3 @@
+# phones check each page against its exact bytes: git must never change line endings here
+*.html -text
+*.json -text
